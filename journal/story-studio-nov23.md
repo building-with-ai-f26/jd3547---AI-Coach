@@ -36,3 +36,10 @@ Before publishing the redesign to Render, record the exact pushed revision, prot
 ## Time and spending
 
 Additional time and API spending for this redesign have not been recorded. Do not reuse the earlier two-hour Build 3 estimate as a measurement of this later work.
+
+
+## November 29 deployment follow-up
+
+Story Studio revision `7a88689` went live at 10:44 AM New York time on the existing Render service (`dep-dc64gg2jnfac73dl28ag`). The earlier source-only observations above remain historical. Two live fictional requests verified the shortened origin and audience-adaptation prompts. Human review removed unsupported timing from the origin. The browser export/reset/restore completed successfully this time, resolving the earlier uncompleted browser check. Separate fresh sessions stayed isolated. Mobile-width layout, public asset/quota checks, the studio-route supplement, and the exact 17-package production audit completed; the 403 forwarding-header denial still has an unverified source. PostHog received studio events and its fresh replay masked text and blocked the main story area.
+
+This publishes and verifies the redesign; it is not the Build 4 quality evaluation or an outside-user test. Audit and replay evidence are kept outside the public repository.

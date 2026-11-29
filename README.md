@@ -5,15 +5,15 @@
 - **Builder:** Jason Daniels (`@jd3547-nyu`)
 - **Pod:** [Pod Name / Number]
 - **Product Page & Living PRD:** [AI Coach Product Page](https://building-with-ai-f26.github.io/jd3547---AI-Coach/)
-- **Public Build 3 app:** [Open the submitted workshop](https://jd3547-ai-coach.onrender.com/workshop)
+- **Public app:** [Open Story Studio](https://jd3547-ai-coach.onrender.com/)
 
-**Current source: Story Studio.** The redesigned first session turns experiences into a core narrative, multiple origin stories, and concrete anecdotes, then adapts the emphasis for a chosen audience. It is separate from the submitted Build 3 deployment: Render still serves revision `b83f1cb`, and automatic deploys are off. A GitHub push does not publish this redesign to Render.
+**Live now: Story Studio.** The redesigned first session turns experiences into a core narrative, multiple origin stories, and concrete anecdotes, then adapts the emphasis for a chosen audience. Render deployed revision `7a886894edfb9a468d87ac6248e917f17537a558` on November 29, 2026 at 10:44 AM New York time. Automatic deploys remain off; a GitHub push alone does not update the public app. The November 23 Build 3 submission remains a separate historical record.
 
-Follow [Run on your Mac](#run-on-your-mac) for the current source. The GitHub Pages Product Page describes the project; Render runs the public app. The free service may need about a minute to wake after inactivity.
+Open the public app, or follow [Run on your Mac](#run-on-your-mac) for a local copy. The GitHub Pages Product Page describes the project; Render runs the public app. The free service may need about a minute to wake after inactivity.
 
 ## Start with your story library
 
-1. Open the local app at [http://127.0.0.1:8787/](http://127.0.0.1:8787/). Start with your own experience, import and review one résumé/CV PDF, or try the fixed fictional example.
+1. Open [Story Studio](https://jd3547-ai-coach.onrender.com/) or your [local app](http://127.0.0.1:8787/). Start with your own experience, import and review one résumé/CV PDF, or try the fixed fictional example.
 2. Choose one experience. Add a situation, your contribution, the outcome, and what you learned; leave uncertain details open.
 3. Write your core narrative, or explicitly request an AI draft. Build origin stories from different real starting experiences and anecdotes from specific moments. Review, edit, keep, or omit each AI draft.
 4. Choose a kept origin story and a setting, audience, and purpose. Request a tailored introduction, résumé angle, and conversation question. The context changes emphasis; it does not establish new accomplishments.
@@ -21,7 +21,7 @@ Follow [Run on your Mac](#run-on-your-mac) for the current source. The GitHub Pa
 
 Typing experiences and your own core narrative needs no API key. PDF extraction and AI drafting use the configured OpenRouter key. Sessions remain temporary: there is no account or database. Keep exports private and outside this repository.
 
-Current-source routes: `/` and `/workshop` open the studio; `/reflection` keeps the original quick exercise; `/book-workshop` keeps the seven-question *Body of Work* adaptation. These routes describe the new source, not the older public deployment.
+Live routes: `/` and `/workshop` open the studio; `/reflection` keeps the original quick exercise; `/book-workshop` keeps the seven-question *Body of Work* adaptation.
 
 ## Start here: Build 1
 
@@ -244,18 +244,20 @@ The introduction exercise is app-authored, drawing on a publicly documented intr
 
 The optional introduction request uses approved experience summaries, reviewed landscape additions, the starting introduction, and presentation settings. It excludes the book guide, raw PDFs, and unreviewed reflections. A starting introduction is a draft, not citable evidence. Evidence quotation checks do not establish the truth of a claim; read every version before keeping it.
 
-See [the Build 3 record](journal/build-3-nov22-23.md). The app is deployed, and live workflow, security, and analytics checks are recorded below. Build 3 was submitted in Icerynk as Attempt 1 on November 23, 2026 at 8:51 AM New York time. An actual classmate phone check remains pending.
+See [the Build 3 record](journal/build-3-nov22-23.md) for the original deployment's workflow, security, and analytics checks. Build 3 was submitted in Icerynk as Attempt 1 on November 23, 2026 at 8:51 AM New York time. An actual classmate phone check remains pending.
 
-## Public hosting (Build 3)
+## Public hosting and deployment history
 
-The app went live on a Free Render Python Web Service on November 23, 2026 at 8:20 AM New York time, serving revision `b83f1cb` with Python 3.12.16 and one Gunicorn worker. Automatic deploys are off so a documentation push does not clear active workshops. The checked-in `render.yaml` describes the configuration; [AGENTS.md Shipping](./AGENTS.md#shipping--render-beginner-lane) records the commands and private secret-file setup. The GitHub Pages Product Page remains separate.
+Story Studio went live on the existing Free Render Python Web Service on November 29, 2026 at 10:44 AM New York time: revision `7a886894edfb9a468d87ac6248e917f17537a558`, deployment `dep-dc64gg2jnfac73dl28ag`. The original Build 3 deployment went live November 23 at 8:20 AM New York time on revision `b83f1cb`. The service uses Python 3.12.16 and one Gunicorn worker. Automatic deploys are off so a documentation push does not clear active sessions. The checked-in `render.yaml` describes the configuration; [AGENTS.md Shipping](./AGENTS.md#shipping--render-beginner-lane) records the commands, private secret-file setup, and separate deployment evidence. The GitHub Pages Product Page remains separate.
 
-The app keeps exercises in one server process. It has no database or login. A free Render service sleeps after inactivity and may take about a minute to wake; sleep, deployments, and restarts clear exercises. Export anything you want to keep. The submitted book-workshop export cannot restore a session; the new source adds separate story-studio export/restore. See [Render's free-service limits](https://render.com/docs/free).
+The November 29 fictional studio check completed two live AI drafts, explicit review, a browser export and restore, and an independent session-isolation check. Fresh security checks covered the studio assets, configuration, and shared quotas; the exact 17 production package versions had zero known vulnerabilities in a fresh audit. Fresh PostHog verification showed a pageview and studio events, masked text, and a blocked story area. Outside-user testing remains pending. These checks do not establish coaching quality.
 
-The submitted Build 3 deployment protects its five AI-capable routes with a shared 20-attempt/hour allowance per IP and session, plus a 100-attempt/hour global backstop. Invalid requests and fictional attempts also count. Opening more tabs or resetting an exercise does not refresh the allowance. A 429 response includes Retry-After; wait before trying again. Those counters reset with the process; the owner-approved $100 monthly OpenRouter key cap was saved and verified November 23 as a separate spending backstop. Network sharing can make classmates share an IP allowance.
+The app keeps exercises in one server process. It has no database or login. A free Render service sleeps after inactivity and may take about a minute to wake; sleep, deployments, and restarts clear exercises. Export anything you want to keep. Book-workshop exports cannot restore a session; Story Studio has its own export/restore format. See [Render's free-service limits](https://render.com/docs/free).
+
+The current deployment protects seven AI-capable routes, including studio drafting and PDF extraction, with a shared 20-attempt/hour allowance per IP and session, plus a 100-attempt/hour global backstop. Invalid requests and fictional attempts also count. Opening more tabs or resetting an exercise does not refresh the allowance. A 429 response includes Retry-After; wait before trying again. Those counters reset with the process; the owner-approved $100 monthly OpenRouter key cap was saved and verified November 23 and remains unchanged as a separate spending backstop. Network sharing can make classmates share an IP allowance.
 
 The production dependencies require Python 3.12+. An old Python 3.9 virtual environment must be upgraded separately before reinstalling the new requirements; do not delete private configuration or exports.
 
-A live AI check with fictional input completed all seven reflections, kept six landscape additions, generated an opening line, edited and kept it, and downloaded an export containing that edit. The browser viewport was 390 × 844 with no horizontal overflow. This is a browser-width check, not an actual classmate phone test or evidence of coaching usefulness.
+The November 23 live AI check with fictional input completed all seven reflections, kept six landscape additions, generated an opening line, edited and kept it, and downloaded an export containing that edit. The browser viewport was 390 × 844 with no horizontal overflow. This was a browser-width check, not an actual classmate phone test or evidence of coaching usefulness.
 
-The live security check scanned 11 resources without finding a secret. Thirty deliberately invalid empty requests produced 18 validation responses (400) and 12 rate-limit responses (429 with Retry-After), without model calls. Cookie-free and forwarded-for probes remained rate-limited; a forged connecting-IP header was denied with 403, whose rejecting layer was not established. See [SECURITY.md](./SECURITY.md), the [security screenshot](docs/assets/build3-security-nov23.png), and [recorded results](docs/assets/build3-security-results.json) for scope and limitations.
+The November 23 live security check scanned 11 resources without finding a secret. Thirty deliberately invalid empty requests produced 18 validation responses (400) and 12 rate-limit responses (429 with Retry-After), without model calls. Cookie-free and forwarded-for probes remained rate-limited; a forged connecting-IP header was denied with 403, whose rejecting layer was not established. See [SECURITY.md](./SECURITY.md), the [November 23 security screenshot](docs/assets/build3-security-nov23.png), and [November 23 recorded results](docs/assets/build3-security-results.json) for scope and limitations.

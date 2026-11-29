@@ -1,6 +1,6 @@
-# Build 3 security review
+# Security review and deployment evidence
 
-Review date: November 23, 2026. Beginner lane. **AI app with no database and no sign-in.**
+Original Build 3 review: November 23, 2026. Story Studio deployment addendum: November 29, 2026. Beginner lane. **AI app with no database and no sign-in.**
 
 The app keeps short-lived exercises in server memory. It does not provide durable saved accounts or file storage. Uploaded PDFs are parsed in memory; downloaded exports belong to the visitor. The public GitHub Pages Product Page is separate from the Python application.
 
@@ -12,7 +12,7 @@ The app keeps short-lived exercises in server memory. It does not provide durabl
 - **Existing boundaries retained:** opaque session cookies, same-origin POST restrictions, explicit version/operation checks, no secrets in client configuration, bounded PDF parsing, fixed provider endpoint, quotation checks, and explicit human review of generated claims. HTML is rendered through text-safe DOM operations.
 - **Source library:** the reviewed Body of Work guide was provisioned as a private Render secret file with explicit owner authorization. The API key was provisioned privately as well. Neither the full book nor detailed extraction belongs in the repository, public assets, browser state, or exports.
 
-## Deployment controls and evidence
+## Historical Build 3 deployment controls and evidence
 
 - **Deployment:** [public workshop](https://jd3547-ai-coach.onrender.com/workshop), with the quick exercise at the origin root. Render Free service `srv-dc23qp5g1s2s73ersen0`, deployment `dep-dc23qplg1s2s73ersgd0`, revision `b83f1cb`, went live November 23 at 8:20 AM New York time (13:20 UTC). Python 3.12.16; one Gunicorn worker/four threads; automatic deploys off.
 - **Observed headers and availability:** `/health` and `/api/config` returned 200. The session cookie carried Secure, HttpOnly, and SameSite=Strict. HSTS was `max-age=31536000`. Cookie values are not recorded.
@@ -26,9 +26,20 @@ The app keeps short-lived exercises in server memory. It does not provide durabl
 
 Public evidence: [security results screenshot](docs/assets/build3-security-nov23.png) and [redacted live report](docs/assets/build3-security-results.json). The probe implementation is [scripts/check_live_security.py](scripts/check_live_security.py).
 
+## Story Studio deployment — November 29, 2026
+
+- **Live revision:** `7a886894edfb9a468d87ac6248e917f17537a558`, deployment `dep-dc64gg2jnfac73dl28ag`, live at 10:44 AM New York time. `/` and `/workshop` now open Story Studio; `/reflection` and `/book-workshop` preserve the earlier flows. The existing Free service, one worker/four threads, private configuration, and manual deployment setting are unchanged.
+- **Availability and budget:** `/health` returned 200 with HSTS. The current-key API again confirmed the existing $100 monthly cap; no purchase or cap change was made.
+- **Workflow and state:** a fictional library completed two live AI requests (origin and audience adaptation), explicit review, core narrative entry, export, and browser restore. An unsupported timing claim in the origin was edited out. Two fresh cookie jars stayed isolated: A restored and re-exported an exact match of the fictional library; B stayed empty with its version unchanged. The 390 × 844 browser flow had no horizontal overflow. This is not an outside-user or physical-phone test.
+- **Live audit at 15:52 UTC:** eight public resources returned 200, with no credential-pattern or exact local-key matches. Thirty empty `/api/start` probes returned 18 × 400 and 12 × 429 with Retry-After; the earlier two paid calls consumed the other two attempts. Fresh cookie-free and forged X-Forwarded-For clients returned 429. The CF-Connecting-IP probe returned 403, with the rejecting layer unverified. A supplement checked the studio config's expected fields and both `/api/studio/generate` and `/api/studio/documents`; both invalid requests returned 429 with Retry-After. Audit probes made no model calls.
+- **Dependencies:** pip-audit 2.9.0 checked all 17 exact Render-resolved runtime versions, with zero known vulnerabilities and no skipped packages. No production dependencies were changed for this check.
+- **Analytics:** a fresh November 29 public-origin recording showed a pageview and `studio_progress`. Text was `[hidden]` and the entire main story area was blocked. The replay screenshot and audit JSON remain private builder evidence; no personal documents or story exports were published.
+- **Final restart:** after exporting the fictional library and completing the quota audit, restarted the same deployed revision to clear test sessions and the consumed request allowance. Health returned 200; a single invalid no-provider request returned 400, confirming the temporary audit limit had cleared.
+- **Scope:** the previous 152 deterministic Python and 13 analytics checks belong to the source update. They were not rerun for this deployment-only work. These bounded checks do not establish semantic coaching quality or absence of every vulnerability. Build 4 evaluation and submission remain separate.
+
 ## Remaining limits
 
-- Sessions and rate-limit counters are process-local. A single worker/instance is required. Restarts, deployments, or a free host sleeping erase progress and reset local quotas. Exports are records, not resumable sessions. A provider-enforced monthly cap is the separate spending backstop.
+- Sessions and rate-limit counters are process-local. A single worker/instance is required. Restarts, deployments, or a free host sleeping erase progress and reset local quotas. Earlier quick-exercise and book-workshop exports are records, not resumable sessions. Story Studio has a validated export/restore file format; restored state is still temporary. A provider-enforced monthly cap is the separate spending backstop.
 - IP-based limits may group people behind the same network and do not stop a distributed attacker. The global limit reduces exposure but can temporarily deny legitimate requests. Public use remains a small class prototype.
 - Inputs and reviewed material requested for AI processing are sent to OpenRouter and the configured model provider. The app cannot promise deletion from those providers. Optional browser dictation may use a separate remote speech service.
 - Source-quotation validation does not prove a model's interpretation or an edited introduction is true. Users must review every result.
