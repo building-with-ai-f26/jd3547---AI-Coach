@@ -283,7 +283,7 @@ def generate(state, data, settings):
         if len(state[collection]) >= CAPS[collection] and not replace:
             raise StudioError("This library has reached its saved version limit. Export it before starting a new library.")
     constraints = {
-        "core": "Connect supported experiences into one modest core narrative. Preserve open career possibilities. Do not force a single career choice.",
+        "core": "Connect supported experiences into one modest first-person core narrative in 60–90 words, never more than 110 words, and at most two short paragraphs. Use fewer words when the evidence is thin. Choose one concrete detail from each relevant experience and one supported connecting interest; do not retell each experience in full. Preserve open career possibilities. Do not force a single career choice.",
         "origin": "Write a conversational origin story in 60–110 words and at most two short paragraphs. Use fewer words when the evidence is thin. Begin with a real event or period in the selected experience and cite it. Connect to other saved experiences only when the user's words support the connection. Focus on this authentic starting point and a supported connection; do not retell the entire résumé. Do not invent childhood, motives, transitions, results or a moment that was not supplied.",
         "anecdote": "Describe one concrete situation, the user's own contribution, and any supplied outcome or learning in roughly 80–140 conversational words, at most two short paragraphs. Use fewer words when the evidence is thin. Distinguish the team from the user. Omit unknown outcomes; do not invent a success.",
         "adaptation": "Adapt the chosen kept origin to this audience, setting and purpose while preserving its starting event. The core narrative is a reviewed interpretation to stay consistent with, not proof of credentials. For a conversation, networking event or interview, write a natural opening of 40–80 words. For LinkedIn, use 60–110 words; for a résumé summary, use 25–50 words. Default to the conversational length when the setting is unclear. Use one or two short paragraphs, and fewer words when the evidence is thin. Also provide a résumé emphasis angle grounded in the selected experience in one or two sentences, at most 60 words, and one natural question the person could ask their audience, at most 30 words. Do not change the person's history or pretend an exploratory career is settled.",
@@ -297,13 +297,23 @@ def generate(state, data, settings):
         "not an independent source. Do not cite it. Do not fabricate numbers, roles, motives, clients, awards, "
         "leadership, patient impact, or accomplishments. Do not infer inner feelings, confidence, ease, "
         "what felt natural or automatic, or the absence of something such as a formal project unless explicitly supplied. "
+        "Do not add another person's gender, an event's timing, an unreported reaction, or a causal turning point. "
+        "Use a person's supplied role or gender-neutral wording when their pronouns are unknown. "
+        "One observed action is not proof of a recurring habit, broad expertise, or a lasting result. "
         "Avoid dramatic framing, generic lessons, and metacommentary such as 'This story isn't about...'. "
         "State the supported experience directly. Keep interests, goals and uncertainty distinct from "
         "demonstrated experience. No expert impersonation, outside research, or attribution to an exact book exercise. "
         + constraints[kind] + " Title <=120 characters, text <=2000 characters. "
+        "Write the story in the person's own conversational first-person voice, not an assessment of them. "
+        "Keep source quotations in evidence only: do not interrupt the story with 'as I noted', 'as the sources note', "
+        "or quotations of the person's own notes. Preserve relevant uncertainty simply, such as 'I don't know yet', "
+        "without a catalogue of unrecorded achievements or a report about the evidence. "
+        "The title should name the concrete story plainly. Keep the adaptation angle in plain language too. "
         "Cite 1–3 exact quotations of at least three words and at most 1200 characters from saved_sources, "
         "using the supplied source_id. All numbers in your output must occur in its cited quotations. "
         "Matching quotations establish provenance only; write conservatively for explicit human review. "
+        "Before returning, check every claim in title, text, angle and question against the saved facts, "
+        "and shorten each field to its requested word limit without adding details. "
         "If the requested story needs unsupported details return only {\"insufficient_evidence\":true}. "
         "Otherwise return JSON only, with exactly title,text,evidence" +
         (",angle,question. Angle <=600 characters; question <=500 characters." if kind == "adaptation" else ".") +
