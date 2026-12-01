@@ -61,10 +61,19 @@ def extract_pdf(data):
 
 def _extract_in_worker(data):
     from pypdf import PdfReader, filters
+    from pypdf.errors import PdfReadError
 
     # Reject excessive expansion before parsing page drawing instructions.
     filters.ZLIB_MAX_OUTPUT_LENGTH = MAX_STREAM_BYTES
-    reader = PdfReader(io.BytesIO(data), strict=True)
+    try:
+        reader = PdfReader(io.BytesIO(data), strict=True)
+    except PdfReadError as exc:
+        # Some PDFs have readable pages but incorrect cross-reference offsets.
+        # Only this known error gets one compatibility retry (pypdf is pinned).
+        # Both attempts share the worker limits; all content checks below remain.
+        if str(exc) != "Broken xref table":
+            raise
+        reader = PdfReader(io.BytesIO(data), strict=False)
     if reader.is_encrypted:
         raise DocumentError("Password-protected or encrypted PDFs are not supported. " + FALLBACK)
     count = len(reader.pages)

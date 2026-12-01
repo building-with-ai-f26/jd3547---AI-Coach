@@ -1,6 +1,7 @@
 """Real PDF parsing checks using generated fictional documents, never personal files."""
 
 from io import BytesIO
+import re
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -66,7 +67,41 @@ def fictional_cv_pdf():
     ])
 
 
+def mispoint_xref(document):
+    """A fictional PDF with the index-offset defect seen in an uploaded CV."""
+    return re.sub(
+        rb"(startxref\s+)(\d+)(\s+%%EOF\s*)\Z",
+        lambda match: match[1] + str(int(match[2]) + 48).encode() + match[3],
+        document,
+        count=1,
+    )
+
+
 class DocumentTests(unittest.TestCase):
+    def test_incorrect_xref_pointer_recovers_all_pages_and_exact_text(self):
+        original = fictional_cv_pdf()
+        recoverable = mispoint_xref(original)
+        self.assertNotEqual(original, recoverable)
+        self.assertEqual(extract_pdf(recoverable), extract_pdf(original))
+
+    def test_recovered_xref_still_enforces_document_safeguards(self):
+        text = "A fictional document describing a volunteer contribution."
+        cases = {
+            "encrypted": make_pdf([text], encrypted=True),
+            "too_many_pages": make_pdf([text] * 11),
+            "partly_unreadable": make_pdf([text, None]),
+            "too_much_text": make_pdf(["Fictional " + "a" * MAX_DOCUMENT_CHARS]),
+            "stream_expansion": make_pdf(
+                ["unused"], raw_stream=b" " * (MAX_STREAM_BYTES + 1), compressed=True
+            ),
+        }
+        for name, original in cases.items():
+            with self.subTest(name=name):
+                recoverable = mispoint_xref(original)
+                self.assertNotEqual(original, recoverable)
+                with self.assertRaises(DocumentError):
+                    extract_pdf(recoverable)
+
     def test_two_page_fictional_document_preserves_page_numbers_and_exact_text(self):
         pages = extract_pdf(fictional_cv_pdf())
         self.assertEqual([page["page"] for page in pages], [1, 2])
