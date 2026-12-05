@@ -11,12 +11,14 @@
 
 Open the public app, or follow [Run on your Mac](#run-on-your-mac) for a local copy. The GitHub Pages Product Page describes the project; Render runs the public app. The free service may need about a minute to wake after inactivity.
 
-## Start with your story library
+## Start with your career canvas
 
-1. Open [Story Studio](https://jd3547-ai-coach.onrender.com/) or your [local app](http://127.0.0.1:8787/). Start with your own experience, import and review one résumé/CV PDF, or try the fixed fictional example.
-2. Choose one experience. Add a situation, your contribution, the outcome, and what you learned; leave uncertain details open.
-3. Write your core narrative, or explicitly request an AI draft. Build origin stories from different real starting experiences and anecdotes from specific moments. Review, edit, keep, or omit each AI draft.
-4. Choose a kept origin story and a setting, audience, and purpose. Request a tailored introduction, résumé angle, and conversation question. The context changes emphasis; it does not establish new accomplishments.
+The December 4 source update adds the canvas and networking preparation below. It needs a separate deployment before these screens appear in the public app.
+
+1. Open your [local app](http://127.0.0.1:8787/). Add an experience, import and review individual résumé entries, or explore the fictional example. The canvas holds up to 24 experiences, within the export size limit.
+2. See your individual experiences together with the overall career arc. Write the connecting story yourself or request an AI suggestion and review it. Deeper reflection on an experience is optional.
+3. Select specific details from your experiences. An audience filter highlights matching words without changing your facts or selecting material for you.
+4. Open **Networking prep**. Describe the audience, setting, and goal, then request an introduction, a short story to draw on, and conversation questions using the selected details. Edit and keep the draft. A completed core narrative or origin story is not required. Earlier origin stories and anecdotes remain available as optional work.
 5. Export your story library as JSON before leaving. Restore that file in a later studio session to carry your work forward.
 
 Typing experiences and your own core narrative needs no API key. PDF extraction and AI drafting use the configured OpenRouter key. Sessions remain temporary: there is no account or database. Keep exports private and outside this repository.

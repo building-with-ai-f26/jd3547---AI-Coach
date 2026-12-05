@@ -86,5 +86,8 @@ class AnalyticsTests(unittest.TestCase):
             for element in ("experience-name", "experience-description", "reflection-situation", "reflection-action",
                             "reflection-outcome", "reflection-learning", "review-name", "review-text", "review-evidence",
                             "origins", "anecdotes", "adaptations", "context-audience", "context-purpose", "error-message",
-                            "pdf-file", "restore-file", "import-cards", "experience-details"):
+                            "pdf-file", "restore-file", "import-cards", "experience-details",
+                            "experience-tabs", "resume-entries", "role-filter", "networking-audience",
+                            "networking-setting", "networking-purpose", "networking-selections",
+                            "review-story", "review-questions", "networking-artifacts"):
                 self.assertIn(element, parser.private_ids, (path, element))

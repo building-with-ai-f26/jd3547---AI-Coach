@@ -89,6 +89,10 @@ def create_app(config=None, coach=None):
                 request.max_content_length = MAX_PDF_BYTES + 65536
             elif request.path == "/api/studio/restore":
                 request.max_content_length = 262144
+            elif request.path in {"/api/studio/documents/review", "/api/studio/generate"}:
+                # Bound the UTF-8/JSON envelope for 24 reviewed entries or 12
+                # selected passages; field and export limits remain independent.
+                request.max_content_length = 262144
             expected_type = request.mimetype == "multipart/form-data" if upload else request.is_json
             if request.headers.get("X-Coach-Request") != "1" or not expected_type:
                 return error("Please use the app to submit this request.", 403)
@@ -219,7 +223,8 @@ def create_app(config=None, coach=None):
             if not session(create=True):
                 return error("The app is busy. Please try again later.", 503)
         return jsonify(live_ready=ready(), document_limits={"max_bytes": MAX_PDF_BYTES,
-                       "max_pages": MAX_PDF_PAGES, "max_cards": 6}, session_minutes=60,
+                       "max_pages": MAX_PDF_PAGES, "max_cards": studio.MAX_EXPERIENCES},
+                       max_experiences=studio.MAX_EXPERIENCES, session_minutes=60,
                        format="ai-coach-story-studio-v1")
 
     @app.get("/api/studio/state")
@@ -313,7 +318,7 @@ def create_app(config=None, coach=None):
         if failure:
             return failure
         old = ticket[3]
-        if old["mode"] != "live" or old.get("pending") or old.get("import_review") or len(old["experiences"]) >= 6:
+        if old["mode"] != "live" or old.get("pending") or old.get("import_review") or len(old["experiences"]) >= studio.MAX_EXPERIENCES:
             return finish(ticket, failure="Open your own library with room for more experiences, and finish any pending review before importing.", failure_status=400)
         try:
             pages = extract_pdf(content)
@@ -322,7 +327,7 @@ def create_app(config=None, coach=None):
                 entry = sessions.get(ticket[0])
                 if not entry or entry["operation"] != ticket[1] or entry["version"] != ticket[2]:
                     return error("This session was restarted. The upload was discarded.", 409)
-            cards = generator.extract_experiences(pages, app.config)
+            cards = generator.extract_experiences(pages, app.config, max_cards=studio.MAX_EXPERIENCES)
             state = studio.set_import_candidates(old, cards, name)
         except (DocumentError, studio.StudioError) as exc:
             return finish(ticket, failure=exc, failure_status=400)

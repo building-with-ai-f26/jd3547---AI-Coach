@@ -10,11 +10,194 @@
     if (className) item.className = className;
     return item;
   };
-  const kinds = { core: "Core narrative", origin: "Origin story", anecdote: "Anecdote", adaptation: "For this context" };
+  const kinds = { core: "Core narrative", origin: "Origin story", anecdote: "Anecdote", adaptation: "For this context", networking: "Networking prep" };
   const reflectionLabels = { situation: "The situation", action: "Your contribution", outcome: "What happened", learning: "What it meant to you" };
   let config = null, state = null, version = 0, selectedId = null, editingId = null;
   let busy = false, needsRecovery = false, serverWorking = false, legacyPresent = false;
   let experienceDirty = false, coreDirty = false, reviewDirty = false, importDirty = false, contextDirty = false;
+  let networkingDirty = false, activeView = "canvas", activeLens = "all", showAll = false, resumeView = false;
+  const chosenDetails = new Map(), expandedCards = new Set();
+  const lensTerms = {
+    medicine: /medic|clinic|patient|hospital|surg|health|care|physi|ortho|research|laboratory/i,
+    technology: /technolog|product|engineer|design|develop|research|device|innovation|software|regulat|data/i,
+    business: /business|mba|market|strateg|fund|financ|commercial|customer|manage|invest|team|lead|venture/i
+  };
+  function sourceText(identifier) {
+    const [id, field] = identifier.split(":");
+    const item = state?.experiences.find(entry => entry.id === id);
+    if (!item) return "";
+    return field === "details" ? item.title + "\n" + item.details : item.reflection?.[field] || "";
+  }
+  const detailKey = detail => detail.source_id + "\n" + detail.quote;
+  function snippets(value) {
+    const parts = [];
+    // Only slice contiguous source text. No paraphrasing or invented attributes.
+    const segments = value.split(/(?<=[.!?])\s+|\n+/u);
+    segments.forEach(segment => {
+      let rest = segment.trim();
+      while (rest.length > 1100) {
+        let split = rest.lastIndexOf(" ", 1100);
+        if (split < 1) split = 1100;
+        const piece = rest.slice(0, split).trim();
+        if (piece.split(/\s+/).length >= 3) parts.push(piece);
+        rest = rest.slice(split).trim();
+      }
+      if (rest && rest.split(/\s+/).length >= 3) parts.push(rest);
+    });
+    if (!parts.length && value.length <= 1200 && value.trim().split(/\s+/).length >= 3) parts.push(value.trim());
+    return [...new Set(parts)].filter(part => value.includes(part));
+  }
+  function detailsFor(item) {
+    const details = snippets(item.details).map(quote => ({ source_id: item.id + ":details", quote, label: "Experience" }));
+    Object.entries(reflectionLabels).forEach(([field, label]) => {
+      snippets(item.reflection?.[field] || "").forEach(quote => details.push({ source_id: item.id + ":" + field, quote, label }));
+    });
+    if (!details.length) {
+      const full = item.title + "\n" + item.details;
+      if (full.length <= 1200 && full.trim().split(/\s+/).length >= 3) details.push({ source_id: item.id + ":details", quote: full, label: "Experience" });
+    }
+    return details;
+  }
+  function matchesLens(value) {
+    const term = el("role-filter").value.trim().toLocaleLowerCase();
+    if (term) return value.toLocaleLowerCase().includes(term);
+    return activeLens !== "all" && lensTerms[activeLens].test(value);
+  }
+  function setView(view, focus = false) {
+    activeView = view;
+    show("canvas-screen", view === "canvas"); show("networking-screen", view === "networking");
+    el("nav-canvas").setAttribute("aria-pressed", String(view === "canvas"));
+    el("nav-networking").setAttribute("aria-pressed", String(view === "networking"));
+    if (focus) (view === "networking" ? el("networking-heading") : el("experience-heading")).scrollIntoView({ block: "start", behavior: "auto" });
+  }
+  function clearPrep() {
+    chosenDetails.clear(); expandedCards.clear(); showAll = false; activeLens = "all"; resumeView = false;
+    ["networking-audience", "networking-setting", "networking-purpose", "role-filter"].forEach(id => { el(id).value = ""; });
+    networkingDirty = false; activeView = "canvas"; show("selection-change", false);
+    document.querySelectorAll("[data-lens]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.lens === "all")));
+  }
+  function syncSelections() {
+    let removed = 0;
+    for (const [key, detail] of chosenDetails) {
+      if (sourceText(detail.source_id) !== detail.sourceSnapshot) { chosenDetails.delete(key); removed++; }
+    }
+    if (removed) {
+      const message = "Some chosen details changed in your source and were removed from this selection. Choose them again on your canvas before making another brief.";
+      text("selection-change", message); show("selection-change", true); announce(message);
+    }
+  }
+  function chooseDetail(detail, checked) {
+    const key = detailKey(detail);
+    if (!checked) chosenDetails.delete(key);
+    else {
+      const id = detail.source_id.split(":")[0];
+      const count = [...chosenDetails.values()].filter(item => item.source_id.split(":")[0] === id).length;
+      if (chosenDetails.size >= 12 || count >= 3) {
+        displayError(count >= 3 ? "Choose up to three details from one experience. Deselect one to make room." : "Choose up to 12 details for one conversation. Deselect one to make room.");
+        renderCanvas(); return;
+      }
+      chosenDetails.set(key, { ...detail, sourceSnapshot: sourceText(detail.source_id) });
+    }
+    networkingDirty = true; renderCanvas(); renderSelections(); updateControls();
+  }
+  async function selectExperience(id, scroll = false) {
+    if (busy) return;
+    if (experienceDirty && !(await confirmInPage("You have unsaved changes to this experience. Switch to another experience without those edits?", "Switch experience"))) return;
+    experienceDirty = false; show("experience-form", false); selectedId = id;
+    renderExperience(); renderCanvas(); updateControls();
+    if (scroll) el("experience-display").scrollIntoView({ block: "nearest", behavior: "auto" });
+  }
+  function restorePendingPrep() {
+    const pending = state?.pending;
+    if (pending?.kind !== "networking") return;
+    activeView = "networking";
+    ["audience", "setting", "purpose"].forEach(field => { el("networking-" + field).value = pending.context?.[field] || ""; });
+    chosenDetails.clear();
+    (pending.selections || []).forEach(detail => {
+      const sourceSnapshot = sourceText(detail.source_id);
+      if (sourceSnapshot.includes(detail.quote)) chosenDetails.set(detailKey(detail), { ...detail, sourceSnapshot });
+    });
+    networkingDirty = false;
+  }
+  function renderCanvas() {
+    const list = el("experience-tabs"); list.replaceChildren();
+    const experiences = state?.experiences || [], visible = showAll ? experiences : experiences.slice(0, 6);
+    const hasFilter = activeLens !== "all" || el("role-filter").value.trim();
+    let matches = 0;
+    visible.forEach((item, index) => {
+      const card = make("article", undefined, "experience-card" + (item.id === selectedId ? " is-selected" : ""));
+      const matched = matchesLens(item.title + " " + item.details + " " + Object.values(item.reflection || {}).join(" "));
+      if (matched) { card.classList.add("lens-match"); matches++; }
+      const meta = make("div", undefined, "card-meta");
+      meta.append(make("span", String(index + 1).padStart(2, "0")), make("span", item.origin === "document" ? "Reviewed PDF entry" : state.mode === "sample" ? "Fictional experience" : "Your experience")); card.append(meta);
+      const title = make("button", item.title, "card-title"); title.type = "button"; title.setAttribute("aria-pressed", String(item.id === selectedId));
+      title.addEventListener("click", () => selectExperience(item.id));
+      card.append(title);
+      const facets = detailsFor(item), expanded = expandedCards.has(item.id);
+      (expanded ? facets : facets.slice(0, 3)).forEach(detail => {
+        const label = make("label", undefined, "experience-facet" + (matchesLens(detail.quote) ? " facet-match" : ""));
+        const checkbox = make("input"); checkbox.type = "checkbox"; checkbox.checked = chosenDetails.has(detailKey(detail)); checkbox.dataset.detailChoice = "true";
+        checkbox.addEventListener("change", () => chooseDetail(detail, checkbox.checked));
+        const words = make("span"); if (detail.label !== "Experience") words.append(make("small", detail.label)); words.append(document.createTextNode(detail.quote));
+        label.append(checkbox, words); card.append(label);
+      });
+      if (!facets.length) card.append(make("p", item.details, "small preserve"));
+      if (facets.length > 3) {
+        const more = make("button", expanded ? "Show fewer details" : `Show ${facets.length - 3} more details`, "text-button facet-more"); more.type = "button";
+        more.addEventListener("click", () => { if (expandedCards.has(item.id)) expandedCards.delete(item.id); else expandedCards.add(item.id); renderCanvas(); updateControls(); }); card.append(more);
+      }
+      const footer = make("div", undefined, "card-bottom");
+      footer.append(make("span", item.evidence ? `Source · page ${item.evidence.page}` : "Self-reported", "small"));
+      const inspect = make("button", "Details ↗", "text-button"); inspect.type = "button";
+      inspect.addEventListener("click", () => selectExperience(item.id, true));
+      footer.append(inspect); card.append(footer); list.append(card);
+    });
+    text("experience-count", `${experiences.length} ${experiences.length === 1 ? "EXPERIENCE" : "EXPERIENCES"} · ${showAll ? experiences.length : Math.min(6, experiences.length)} SHOWN`);
+    show("show-all-experiences", experiences.length > 6 && !resumeView);
+    text("show-all-experiences", showAll ? "Show first 6 experiences" : `Show all ${experiences.length} experiences`);
+    show("experience-tabs", !resumeView); show("resume-view", resumeView);
+    el("toggle-resume").setAttribute("aria-pressed", String(resumeView)); text("toggle-resume", resumeView ? "Return to canvas" : "Résumé view");
+    const flat = el("resume-entries"); flat.replaceChildren(); experiences.forEach(item => { const entry = make("article"); entry.append(make("h3", item.title), make("p", item.details)); flat.append(entry); });
+    text("lens-note", hasFilter ? `${matches} of the ${visible.length} visible entries contain matching words. Highlights are a simple text match, not a judgment of relevance. Your choices stay the same.` : "Every experience stays visible. Select the details you want to bring into networking prep.");
+    text("selection-count", chosenDetails.size ? `${chosenDetails.size} ${chosenDetails.size === 1 ? "detail" : "details"} chosen for your conversation` : "No details chosen yet · select a checkbox to begin");
+    text("nav-selection-count", chosenDetails.size ? `(${chosenDetails.size})` : "");
+  }
+  function renderSelections() {
+    const container = el("networking-selections"); container.replaceChildren();
+    if (!chosenDetails.size) container.append(make("p", "Choose at least one detail on your canvas. You can use it right away, without writing a full origin story.", "empty-selection"));
+    chosenDetails.forEach(detail => {
+      const entry = make("div", undefined, "selected-detail"), source = state?.experiences.find(item => item.id === detail.source_id.split(":")[0]);
+      entry.append(make("strong", source?.title || "Experience"), make("p", detail.quote));
+      const remove = make("button", "Remove", "text-button"); remove.type = "button"; remove.dataset.removeDetail = "true";
+      remove.addEventListener("click", () => chooseDetail(detail, false)); entry.append(remove); container.append(entry);
+    });
+  }
+  function renderNetworking() {
+    const items = state.networking || [], container = el("networking-artifacts"); container.replaceChildren();
+    show("saved-networking", items.length > 0); show("networking-empty", !items.length && state.pending?.kind !== "networking");
+    items.slice().reverse().forEach(item => {
+      const card = make("article", undefined, "panel networking-brief");
+      card.append(make("span", item.status === "needs_review" ? "Source changed · make a fresh draft" : "Kept by you", "badge"), make("h3", item.title));
+      card.append(make("p", [item.context?.audience, item.context?.setting].filter(Boolean).join(" · "), "small"));
+      [["Your introduction", item.text], ["A story to bring", item.story]].forEach(([heading, words]) => { const section = make("section", undefined, "brief-section"); section.append(make("h4", heading), make("p", words, "preserve")); card.append(section); });
+      const questions = make("section", undefined, "brief-section"); questions.append(make("h4", "Questions to ask")); const list = make("ul"); (item.questions || []).forEach(question => list.append(make("li", question))); questions.append(list); card.append(questions);
+      const evidence = make("details", undefined, "evidence"); evidence.append(make("summary", "The words behind this brief"), evidenceNode(item.evidence)); card.append(evidence); container.append(card);
+    });
+  }
+  function renderProgress() {
+    const count = state.experiences.length, coreKept = state.core?.status === "kept", briefs = (state.networking || []).filter(item => item.status === "kept").length;
+    text("journey-background", count ? `${count} experiences added` : "Add your background");
+    text("journey-core", state.core?.status === "needs_review" ? "Career arc · revisit" : coreKept ? "Career arc · reviewed" : "Career arc · open");
+    text("journey-networking", briefs ? `${briefs} conversation ${briefs === 1 ? "brief" : "briefs"} kept` : "Prepare a conversation");
+    const steps = el("next-step-action");
+    let action, message, label;
+    if (state.import_review?.length) { action = "import"; message = "Review the suggested résumé entries. The ones you keep become your canvas."; label = "Review entries"; }
+    else if (state.pending) { action = "review"; message = "Your draft is ready. Check the wording and sources, then decide what to keep."; label = "Review draft"; }
+    else if (!count) { action = "add"; message = "Add your first experience or import a résumé. You can start with what you already know."; label = "Add experience"; }
+    else if (!coreKept) { action = "core"; message = "Find a first version of your career arc. You can also choose details below and go straight to networking prep."; label = state.mode === "sample" || config?.live_ready ? "Find my career arc" : "Write my career arc"; }
+    else { action = "networking"; message = "Choose details that fit your next conversation, then turn them into a brief you can review."; label = "Prepare a conversation"; }
+    steps.dataset.nextAction = action; text("next-step-message", message); text("next-step-action", label);
+  }
 
   function track(action, kind) {
     try { window.AIAnalytics?.track("studio_progress", { action, ...(kind ? { kind } : {}) }); } catch (_) {}
@@ -39,7 +222,7 @@
       dialog.showModal();
     });
   }
-  const dirty = () => experienceDirty || coreDirty || reviewDirty || importDirty || contextDirty;
+  const dirty = () => experienceDirty || coreDirty || reviewDirty || importDirty || contextDirty || networkingDirty;
   async function discardUnsaved() {
     if (!(experienceDirty || coreDirty || reviewDirty || importDirty)) return true;
     if (!(await confirmInPage("You have wording that has not been saved. Continue without those changes? Your last saved library stays.", "Continue without changes"))) return false;
@@ -90,8 +273,8 @@
     ["start-own", "start-sample", "start-restore", "restore", "reset"].forEach(id => { el(id).disabled = locked; });
     el("start-upload").disabled = locked || !config?.live_ready;
     ["new-experience", "upload", "edit-experience", "write-core"].forEach(id => { el(id).disabled = locked || sample || pending || importing; });
-    el("new-experience").disabled ||= (state?.experiences?.length || 0) >= 6;
-    el("upload").disabled ||= !config?.live_ready || (state?.experiences?.length || 0) >= 6;
+    el("new-experience").disabled ||= (state?.experiences?.length || 0) >= (config?.max_experiences || 24);
+    el("upload").disabled ||= !config?.live_ready || (state?.experiences?.length || 0) >= (config?.max_experiences || 24);
     el("edit-experience").disabled ||= !selected;
     el("draft-core").disabled = locked || !aiReady || pending || importing || !state?.experiences?.length;
     el("draft-origin").disabled = locked || !aiReady || pending || importing || !selected;
@@ -102,9 +285,13 @@
     el("omit-draft").disabled = locked || !pending;
     el("core-form").querySelector('button[type="submit"]').disabled = locked || sample || pending || importing;
     el("import-form").querySelector('button[type="submit"]').disabled = locked || !importing;
-    ["review-name", "review-text", "review-angle", "review-question"].forEach(id => { el(id).readOnly = Boolean(sample); });
+    ["review-name", "review-text", "review-angle", "review-question", "review-story", "review-questions"].forEach(id => { el(id).readOnly = Boolean(sample); });
     el("export").setAttribute("aria-disabled", String(!state || busy || importing || serverWorking));
     el("library").setAttribute("aria-busy", String(busy || serverWorking));
+    el("draft-networking").disabled = locked || !aiReady || pending || importing || !chosenDetails.size || !el("networking-audience").value.trim();
+    document.querySelectorAll("[data-detail-choice], [data-remove-detail]").forEach(control => { control.disabled = locked || pending || importing; });
+    el("next-step-action").disabled = locked || (el("next-step-action").dataset.nextAction === "add" && sample);
+    if (locked) ["new-experience", "upload", "draft-networking"].forEach(id => { el(id).disabled = true; });
     show("working", busy || serverWorking);
     if (!busy && serverWorking) text("working-message", "The server is still finishing your previous request. Use “Reload saved library” to check for the result.");
   }
@@ -117,6 +304,8 @@
   function acceptState(next, message = "Saved to your library.") {
     state = next; version = next.version; legacyPresent = false; needsRecovery = serverWorking = false;
     if (state.pending?.kind === "adaptation") contextDirty = false;
+    if (state.pending?.kind === "networking") { networkingDirty = false; activeView = "networking"; }
+    syncSelections();
     if (!state.experiences.some(item => item.id === selectedId)) selectedId = state.experiences[0]?.id || null;
     experienceDirty = coreDirty = reviewDirty = importDirty = false;
     show("experience-form", false); show("core-form", false);
@@ -160,12 +349,6 @@
     });
   }
   function renderExperience() {
-    const list = el("experience-tabs"); list.replaceChildren();
-    state.experiences.forEach(item => {
-      const button = make("button", item.title, "experience-tab"); button.type = "button"; button.setAttribute("aria-pressed", String(item.id === selectedId));
-      button.addEventListener("click", async () => { if (busy || !(await discardUnsaved())) return; selectedId = item.id; renderExperience(); updateControls(); });
-      list.append(button);
-    });
     const item = state.experiences.find(experience => experience.id === selectedId);
     show("empty-experiences", !state.experiences.length); show("experience-display", Boolean(item));
     if (!item) return;
@@ -205,6 +388,11 @@
     el("review-name").value = pending.title || ""; el("review-text").value = pending.text || "";
     el("review-angle").value = pending.angle || ""; el("review-question").value = pending.question || "";
     show("review-adaptation", pending.kind === "adaptation");
+    const networking = pending.kind === "networking";
+    el(networking ? "networking-review-dock" : "canvas-review-dock").append(el("review-panel"));
+    show("review-networking", networking); text("review-text-label", networking ? "Your introduction" : "Wording");
+    el("review-text").maxLength = networking ? 1200 : 2000;
+    el("review-story").value = pending.story || ""; el("review-questions").value = (pending.questions || []).join("\n");
     el("review-evidence").replaceChildren(evidenceNode(pending.evidence));
   }
   function render() {
@@ -216,7 +404,7 @@
     text("mode-label", state.mode === "sample" ? "FICTIONAL STORY LIBRARY" : "YOUR STORY LIBRARY");
     text("core-text", state.core?.text || "What connects your experiences, interests, and direction? Start with an experience; let the thread emerge.");
     text("core-status", state.core?.status === "needs_review" ? "Material changed · revisit this" : state.core ? "Kept by you" : "To discover");
-    renderExperience(); renderImport(); renderReview();
+    renderExperience(); renderImport(); renderReview(); renderCanvas(); renderSelections(); renderNetworking(); renderProgress(); setView(activeView);
     const previous = el("context-origin").value, picker = el("context-origin"); picker.replaceChildren();
     const validOrigins = (state.origins || []).filter(item => item.status === "kept");
     if (!validOrigins.length) { const option = make("option", "Keep an origin story first"); option.value = ""; picker.append(option); }
@@ -233,6 +421,7 @@
     let started = false;
     await perform(async () => {
       acceptState(await request("/api/studio/start", { version, mode, replace: Boolean(legacyPresent || state) }), "Your library is ready.");
+      clearPrep(); render();
       el("context-audience").value = ""; el("context-purpose").value = ""; contextDirty = false;
       started = true;
     }, "Opening your library…");
@@ -242,7 +431,8 @@
     editingId = item?.id || null;
     el("experience-name").value = item?.title || ""; el("experience-description").value = item?.details || "";
     Object.keys(reflectionLabels).forEach(key => { el(`reflection-${key}`).value = item?.reflection?.[key] || ""; });
-    el("reflection-fields").open = Boolean(item); experienceDirty = false;
+    el("reflection-fields").open = false; experienceDirty = false;
+    setView("canvas");
     show("experience-form", true); show("edit-warning", Boolean(item));
     el("experience-name").focus(); updateControls();
   }
@@ -257,6 +447,11 @@
     if (kind === "adaptation") {
       data.origin_id = el("context-origin").value;
       data.context = { audience: el("context-audience").value.trim(), setting: el("context-setting").value, purpose: el("context-purpose").value.trim() };
+    }
+    if (kind === "networking") {
+      if (!chosenDetails.size) { displayError("Choose at least one detail from your canvas first."); return; }
+      data.context = { audience: el("networking-audience").value.trim(), setting: el("networking-setting").value.trim(), purpose: el("networking-purpose").value.trim() };
+      data.selections = [...chosenDetails.values()].map(({ source_id, quote }) => ({ source_id, quote }));
     }
     await perform(async () => {
       track("draft_requested", kind);
@@ -276,6 +471,8 @@
       const saved = await request("/api/studio/state");
       state = saved.state; version = saved.current_version; legacyPresent = saved.legacy_present; serverWorking = Boolean(saved.working); needsRecovery = false;
       experienceDirty = coreDirty = reviewDirty = importDirty = false; show("experience-form", false); show("core-form", false);
+      syncSelections();
+      restorePendingPrep();
       if (state && !state.experiences.some(item => item.id === selectedId)) selectedId = state.experiences[0]?.id || null;
       render();
       if (serverWorking) displayError("Your previous request is still running. Check saved progress again shortly; no new AI request has been sent.");
@@ -295,7 +492,7 @@
     event.preventDefault();
     const data = { version, title: el("experience-name").value.trim(), details: el("experience-description").value.trim(), reflection: Object.fromEntries(Object.keys(reflectionLabels).map(key => [key, el(`reflection-${key}`).value.trim()])) };
     if (editingId) data.id = editingId;
-    const hasDependentStories = editingId && (state.core || [...state.origins, ...state.anecdotes, ...state.adaptations].some(item => item.experience_id === editingId));
+    const hasDependentStories = editingId && (state.core || [...state.origins, ...state.anecdotes, ...state.adaptations, ...(state.networking || [])].some(item => item.experience_id === editingId || item.evidence?.some(ref => ref.source_id.startsWith(editingId + ":")) || item.selections?.some(ref => ref.source_id.startsWith(editingId + ":"))));
     if (experienceDirty && hasDependentStories && !(await confirmInPage("Saving this changed experience marks its related stories for review. Earlier wording stays in your record, but new drafts will use the updated material.", "Save and mark for review"))) return;
     await perform(async () => {
       const next = await request("/api/studio/experience", data);
@@ -324,6 +521,11 @@
     event.preventDefault(); const kind = state.pending.kind, data = { version, decision: "keep" };
     if (state.mode !== "sample") {
       data.title = el("review-name").value.trim(); data.text = el("review-text").value.trim();
+      if (kind === "networking") {
+        data.story = el("review-story").value.trim();
+        data.questions = el("review-questions").value.split("\n").map(line => line.trim()).filter(Boolean);
+        if (!data.questions.length || data.questions.length > 3 || data.questions.some(question => question.length > 300)) { displayError("Keep one to three questions, each no longer than 300 characters."); return; }
+      }
       if (kind === "adaptation") { data.angle = el("review-angle").value.trim(); data.question = el("review-question").value.trim(); }
     }
     await perform(async () => { acceptState(await request("/api/studio/review", data), "Version kept. You can use it in your story library."); track("draft_reviewed", kind); });
@@ -348,7 +550,7 @@
     try { payload = JSON.parse(await file.text()); } catch (_) { displayError("That file is not readable JSON. Choose a story-library export."); return; }
     if (payload?.format !== "ai-coach-story-studio-v1") { displayError("Choose an export from the story studio. Earlier workshop exports are reference records and cannot be restored here."); return; }
     if ((state || legacyPresent || dirty()) && !(await confirmInPage("Restoring this file replaces the current session’s library and any unsaved typing. Export your current library first if you want to keep it.", "Restore this library"))) return;
-    await perform(async () => { acceptState(await request("/api/studio/restore", { version, payload, replace: Boolean(state || legacyPresent) })); track("restored"); }, "Checking and restoring your library…");
+    await perform(async () => { const next = await request("/api/studio/restore", { version, payload, replace: Boolean(state || legacyPresent) }); clearPrep(); acceptState(next); track("restored"); }, "Checking and restoring your library…");
   });
   el("export").addEventListener("click", async event => {
     if (el("export").getAttribute("aria-disabled") === "true") { event.preventDefault(); return; }
@@ -357,7 +559,27 @@
   });
   el("reset").addEventListener("click", async () => {
     if (!(await confirmInPage("Starting over clears this session’s library. Export it first to keep a copy you can restore. This will also clear unsaved typing.", "Start over"))) return;
-    await perform(async () => { await request("/api/reset", {}); state = null; selectedId = null; experienceDirty = coreDirty = reviewDirty = importDirty = false; const saved = await request("/api/studio/state"); version = saved.current_version; legacyPresent = saved.legacy_present; needsRecovery = serverWorking = false; contextDirty = false; el("context-audience").value = ""; el("context-purpose").value = ""; render(); announce("Ready for a new library."); });
+    await perform(async () => { await request("/api/reset", {}); state = null; selectedId = null; clearPrep(); experienceDirty = coreDirty = reviewDirty = importDirty = false; const saved = await request("/api/studio/state"); version = saved.current_version; legacyPresent = saved.legacy_present; needsRecovery = serverWorking = false; contextDirty = false; el("context-audience").value = ""; el("context-purpose").value = ""; render(); announce("Ready for a new library."); });
+  });
+  ["nav-canvas", "back-to-canvas", "edit-networking-selection"].forEach(id => el(id).addEventListener("click", () => setView("canvas", true)));
+  ["nav-networking", "canvas-networking", "tool-networking"].forEach(id => el(id).addEventListener("click", () => { renderSelections(); setView("networking", true); }));
+  el("networking-form").addEventListener("input", () => { networkingDirty = true; updateControls(); });
+  el("networking-form").addEventListener("submit", event => { event.preventDefault(); generate("networking"); });
+  el("role-filter").addEventListener("input", () => { renderCanvas(); updateControls(); });
+  document.querySelectorAll("[data-lens]").forEach(button => button.addEventListener("click", () => {
+    activeLens = button.dataset.lens; el("role-filter").value = "";
+    document.querySelectorAll("[data-lens]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    renderCanvas(); updateControls();
+  }));
+  el("show-all-experiences").addEventListener("click", () => { showAll = !showAll; renderCanvas(); updateControls(); });
+  el("toggle-resume").addEventListener("click", () => { resumeView = !resumeView; renderCanvas(); updateControls(); });
+  el("next-step-action").addEventListener("click", async () => {
+    const action = el("next-step-action").dataset.nextAction;
+    if (action === "add") { if (await discardUnsaved()) openExperience(); }
+    else if (action === "import") el("import-panel").scrollIntoView({ block: "start" });
+    else if (action === "review") { setView(state.pending?.kind === "networking" ? "networking" : "canvas"); el("review-panel").scrollIntoView({ block: "start" }); }
+    else if (action === "core") { setView("canvas"); if (state.mode === "sample" || config.live_ready) generate("core"); else el("write-core").click(); }
+    else setView("networking", true);
   });
   window.addEventListener("beforeunload", event => { if (dirty() || busy) { event.preventDefault(); event.returnValue = ""; } });
   loadSaved();

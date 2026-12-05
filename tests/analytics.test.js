@@ -212,6 +212,9 @@ test("story studio events exclude stories, audiences and unexpected categories",
   assert.equal(sent[1].properties.kind, "origin");
   assert.equal(sent[2].properties.action, undefined);
   assert.equal(sent[2].properties.kind, undefined);
+  window.AIAnalytics.track("studio_progress", { action: "draft_requested", kind: "networking", selections: "PRIVATE_FACTS", setting: "PRIVATE_EVENT", purpose: "PRIVATE_GOAL" });
+  assert.equal(sent[3].properties.kind, "networking");
+  assert.equal(sent[3].properties.selections, undefined);
   assert.doesNotMatch(JSON.stringify(sent), /PRIVATE_/);
 });
 
