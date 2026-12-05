@@ -7,15 +7,15 @@
 - **Product Page & Living PRD:** [AI Coach Product Page](https://building-with-ai-f26.github.io/jd3547---AI-Coach/)
 - **Public app:** [Open Story Studio](https://jd3547-ai-coach.onrender.com/)
 
-**Live now: Story Studio.** The redesigned first session turns experiences into a core narrative, multiple origin stories, and concrete anecdotes, then adapts the emphasis for a chosen audience. Render deployed revision `7a886894edfb9a468d87ac6248e917f17537a558` on November 29, 2026 at 10:44 AM New York time. Automatic deploys remain off; a GitHub push alone does not update the public app. The November 23 Build 3 submission remains a separate historical record.
+**Live now: Career canvas and networking prep.** See individual résumé entries together, develop an overall career story, and select specific details for a networking introduction, short story, and conversation questions. Render deployed revision `a9815f47154590b01ea9b385a56fc0b4f8f73b97` on December 5, 2026; the deployment started at 8:35:59 AM New York time and succeeded in 39.5 seconds. Automatic deploys remain off; a GitHub push alone does not update the public app. Earlier build submissions remain separate historical records.
 
 Open the public app, or follow [Run on your Mac](#run-on-your-mac) for a local copy. The GitHub Pages Product Page describes the project; Render runs the public app. The free service may need about a minute to wake after inactivity.
 
 ## Start with your career canvas
 
-The December 4 source update adds the canvas and networking preparation below. It needs a separate deployment before these screens appear in the public app.
+The canvas and networking workflow below is available in the public app and the current local source.
 
-1. Open your [local app](http://127.0.0.1:8787/). Add an experience, import and review individual résumé entries, or explore the fictional example. The canvas holds up to 24 experiences, within the export size limit.
+1. Open [Story Studio](https://jd3547-ai-coach.onrender.com/) or your [local app](http://127.0.0.1:8787/). Add an experience, import and review individual résumé entries, or explore the fictional example. The canvas holds up to 24 experiences, within the export size limit.
 2. See your individual experiences together with the overall career arc. Write the connecting story yourself or request an AI suggestion and review it. Deeper reflection on an experience is optional.
 3. Select specific details from your experiences. An audience filter highlights matching words without changing your facts or selecting material for you.
 4. Open **Networking prep**. Describe the audience, setting, and goal, then request an introduction, a short story to draw on, and conversation questions using the selected details. Edit and keep the draft. A completed core narrative or origin story is not required. Earlier origin stories and anecdotes remain available as optional work.
