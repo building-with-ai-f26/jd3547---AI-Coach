@@ -89,9 +89,9 @@ def create_app(config=None, coach=None):
                 request.max_content_length = MAX_PDF_BYTES + 65536
             elif request.path == "/api/studio/restore":
                 request.max_content_length = 262144
-            elif request.path in {"/api/studio/documents/review", "/api/studio/generate"}:
-                # Bound the UTF-8/JSON envelope for 24 reviewed entries or 12
-                # selected passages; field and export limits remain independent.
+            elif request.path in {"/api/studio/documents/review", "/api/studio/generate", "/api/studio/review"}:
+                # Bound the UTF-8/JSON envelope for reviewed entries, selected
+                # passages, or a résumé edit. Individual field limits still apply.
                 request.max_content_length = 262144
             expected_type = request.mimetype == "multipart/form-data" if upload else request.is_json
             if request.headers.get("X-Coach-Request") != "1" or not expected_type:
@@ -365,6 +365,36 @@ def create_app(config=None, coach=None):
         with lock:
             ticket, failure = reserve_studio_replacement(data)
         return failure if failure else finish(ticket, state)
+
+    def saved_resume(identifier):
+        # Never expose another session's document, a pending draft, or a version
+        # invalidated by source edits. Print/download do not make a model call.
+        with lock:
+            entry = session()
+            current = entry["state"] if entry else None
+            if not current or current.get("flow") != "story_studio":
+                return None
+            return next((deepcopy(item) for item in current.get("resumes", [])
+                         if item["id"] == identifier and item["status"] == "kept"), None)
+
+    @app.get("/api/studio/resumes/<identifier>/download")
+    def studio_resume_download(identifier):
+        item = saved_resume(identifier)
+        if item is None:
+            return error("Keep a reviewed résumé before downloading. If its source changed, create and review a fresh version.", 409)
+        if request.args.get("format", "txt") != "txt":
+            return error("Choose the text download, or use Print / PDF.")
+        response = make_response(item["text"] + "\n")
+        response.headers["Content-Type"] = "text/plain; charset=utf-8"
+        response.headers["Content-Disposition"] = f'attachment; filename="{item["profile"]}-resume.txt"'
+        return response
+
+    @app.get("/api/studio/resumes/<identifier>/print")
+    def studio_resume_print(identifier):
+        item = saved_resume(identifier)
+        if item is None:
+            return error("Keep a reviewed résumé before printing. If its source changed, create and review a fresh version.", 409)
+        return render_template("resume_print.html", resume=item)
 
     @app.get("/api/workshop/config")
     def workshop_configuration():

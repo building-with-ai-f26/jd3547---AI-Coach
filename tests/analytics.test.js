@@ -215,6 +215,11 @@ test("story studio events exclude stories, audiences and unexpected categories",
   window.AIAnalytics.track("studio_progress", { action: "draft_requested", kind: "networking", selections: "PRIVATE_FACTS", setting: "PRIVATE_EVENT", purpose: "PRIVATE_GOAL" });
   assert.equal(sent[3].properties.kind, "networking");
   assert.equal(sent[3].properties.selections, undefined);
+  window.AIAnalytics.track("studio_progress", { action: "draft_requested", kind: "resume", target: "PRIVATE_ROLE", profile: "PRIVATE_PROFILE", experience_ids: "PRIVATE_IDS" });
+  assert.equal(sent[4].properties.kind, "resume");
+  assert.equal(sent[4].properties.target, undefined);
+  assert.equal(sent[4].properties.profile, undefined);
+  assert.equal(sent[4].properties.experience_ids, undefined);
   assert.doesNotMatch(JSON.stringify(sent), /PRIVATE_/);
 });
 

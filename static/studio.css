@@ -257,3 +257,48 @@ button:disabled{cursor:not-allowed}
 
 @media(pointer:coarse){.lens-buttons button,.workspace-nav button,.experience-facet,.card-title,.text-button{min-height:44px}
 }
+
+/* Résumé crafting shares the canvas and review flow; each profile keeps its own versions. */
+.workspace-nav{flex-wrap:wrap}
+.tools .tool-button+.tool-button{border-top:1px solid var(--line)}
+.resume-grid{display:grid;grid-template-columns:350px minmax(0,1fr);gap:25px;align-items:start}
+.resume-context{padding:24px;min-width:0}
+.resume-profiles{border:0;padding:0;margin:0 0 22px;min-width:0}
+.resume-profiles legend,.resume-selection-heading h3{font-size:.9rem;font-weight:600;margin-bottom:12px}
+.resume-profile{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;background:var(--paper);cursor:pointer;font-weight:400}
+.resume-profile:has(input:checked){border-color:var(--green);background:#e8efdf;box-shadow:inset 0 0 0 1px var(--green)}
+.resume-profile input,.resume-experience input{accent-color:var(--green);width:17px;height:17px;flex:0 0 17px;margin:3px 0 0;padding:0}
+.resume-profile strong,.resume-experience strong{display:block;font-size:.85rem;line-height:1.45}
+.resume-profile small{display:block;color:var(--muted);font-size:.76rem;line-height:1.55;margin-top:5px}
+.resume-context label[for="resume-target"]{font-size:.83rem}
+.resume-context textarea{font-size:.9rem}
+#resume-profile-note{font-size:.75rem;line-height:1.6;margin-top:10px}
+.resume-selection-heading{border-top:1px solid var(--line);padding-top:22px;margin-top:22px}
+.resume-selection-heading h3{margin:0}
+.resume-selection-heading .actions{margin:5px 0 9px;gap:20px}
+.resume-selection-heading .text-button{font-size:.75rem}
+#resume-selection-count{font-weight:600;color:var(--green);margin:12px 0 10px;font-size:.77rem}
+.resume-experiences{max-height:480px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.resume-experience{display:flex;align-items:flex-start;gap:10px;margin:0;padding:14px 12px;font-weight:400;cursor:pointer;overflow-wrap:anywhere}
+.resume-experience+.resume-experience{border-top:1px solid var(--line)}
+.resume-experience:has(input:checked){background:var(--soft)}
+.resume-experience strong{font-size:.8rem}
+.resume-experience small{display:block;color:var(--muted);font-size:.73rem;line-height:1.6;margin-top:6px}
+.resume-context #draft-resume{width:100%;font-size:.9rem;margin-top:22px}
+.resume-results{min-width:0}
+.resume-results .review-panel{margin:0 0 24px}
+.resume-review #review-text{font-family:inherit;font-size:.9rem;line-height:1.65;background:#fff;resize:vertical;min-height:400px}
+.resume-review h2,.resume-results #saved-resumes h2{font-size:1.8rem}
+.resume-document{padding:28px;min-width:0;overflow-wrap:anywhere}
+.resume-document>h3{font-family:Georgia,"Times New Roman",serif;font-size:1.7rem;font-weight:400;line-height:1.25;margin:14px 0 9px}
+.resume-document>.small{font-size:.8rem}
+.resume-paper{font-family:inherit;font-size:.86rem;font-weight:400;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid var(--line);border-radius:4px;margin:22px 0;padding:30px;color:#27342e}
+.resume-document>.evidence{border-top:1px solid var(--line);padding-top:15px}
+.resume-document .actions{flex-wrap:wrap;margin-top:20px}
+.resume-document .actions .text-button{font-size:.8rem}
+.resume-review-note{margin-top:16px}
+[data-resume-export][aria-disabled="true"]{opacity:.5;pointer-events:none}
+#resume-heading{scroll-margin-top:25px}
+@media(max-width:1150px){.resume-grid{grid-template-columns:310px minmax(0,1fr)}.resume-document{padding:23px}.resume-paper{padding:23px}}
+@media(max-width:850px){.resume-grid{grid-template-columns:minmax(0,1fr)}.resume-profiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.resume-profiles legend{grid-column:1/-1}.resume-profile{margin:0}.resume-experiences{max-height:340px}}
+@media(max-width:650px){.resume-context,.resume-document{padding:22px}.resume-profiles{display:block}.resume-profile{margin:10px 0}.resume-context textarea,.resume-review #review-text{font-size:1rem}.resume-paper{padding:20px;font-size:.8rem}.workspace-nav{gap:4px}.workspace-nav button{padding:10px;font-size:.8rem}.resume-review #review-text{min-height:440px}}

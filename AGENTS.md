@@ -82,6 +82,14 @@ Dictation uses the browser's SpeechRecognition service, which may process audio 
 - Networking drafts contain an introduction, short story, and 1–3 conversation questions. They require explicit keep/edit/omit review. Source/core edits invalidate dependent saved briefs. Review is not factual verification.
 - Networking briefs are included in the studio v1 export. Older v1 exports without networking must still restore; pending material must remain excluded. All new text and controls containing personal material stay replay-blocked; analytics accept only the fixed `networking` category, never the conversation context or selections.
 
+### Résumé crafting — December 6 source update
+
+- `resume` uses the existing studio generation/review endpoints, session/version guards, and shared paid-request limits. The user explicitly chooses 1–24 saved experiences, an industry or clinical profile, and optional target context. Target context and kept core framing are not evidence. One draft makes at most one model call.
+- Drafts are editable plain text, bounded to 9,000 characters with exact supporting quotations. Numerical checks and source matches do not prove semantic accuracy. Never invent metrics, credentials, authorship, licenses, clinical independence, or completed degrees. The clinical profile is an editable CV draft, not an ERAS submission.
+- Keep up to six résumé versions in `resumes`. Pending drafts remain excluded from backups; older v1 backups without this collection still restore. Source/core edits mark dependent versions `needs_review`. Only kept versions can be downloaded or printed through session-owned routes.
+- Print uses escaped text, local assets, and no analytics. Résumé text, targets, selected IDs, and personal material must remain out of event properties, browser storage, public source, and logs. Only the fixed analytics kind `resume` is allowlisted.
+- Focused checks: `tests/test_studio_resumes.py`, `tests/test_resume_exports.py`, studio lifecycle tests, and analytics privacy checks. Test browser selection → draft → review → keep → text/print with fictional content. No new dependency or database.
+
 ## 5. Analytics boundaries and verification
 
 The public PostHog ingestion token in `docs/assets/analytics-config.js` is intentionally browser-visible. It is not a personal PostHog API key or an OpenRouter secret. Never put either secret there. The shared helper is enabled by configuration, honors Do Not Track/Global Privacy Control, and supports disabling collection with `enabled: false`.

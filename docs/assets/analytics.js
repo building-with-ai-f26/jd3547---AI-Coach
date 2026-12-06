@@ -46,7 +46,7 @@
     "exercise_reset": {},
     "studio_progress": {
       action: new Set(["experience_saved", "import_reviewed", "draft_requested", "draft_reviewed", "core_saved", "exported", "restored"]),
-      kind: new Set(["core", "origin", "anecdote", "adaptation", "networking"])
+      kind: new Set(["core", "origin", "anecdote", "adaptation", "networking", "resume"])
     },
     "workshop_progress": {
       phase: new Set(["reflect", "synthesize", "review", "complete"]),

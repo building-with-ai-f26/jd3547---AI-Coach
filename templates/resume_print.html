@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Résumé print preview</title>
+  <link rel="stylesheet" href="/static/resume-print.css">
+  <script src="/static/resume-print.js" defer></script>
+</head>
+<body>
+  <header class="print-tools">
+    <a href="/">Back to Story Studio</a>
+    <p>Check your name, contact details, dates, and wording before sharing. To save a PDF, choose <strong>Save as PDF</strong> in the print dialog.</p>
+    <button type="button" id="print-resume">Print / Save PDF</button>
+  </header>
+  <main data-analytics-private class="ph-no-capture ph-no-capture-input">
+    <pre class="resume-document">{{ resume.text }}</pre>
+  </main>
+</body>
+</html>

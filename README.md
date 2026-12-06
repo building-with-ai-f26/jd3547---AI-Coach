@@ -23,6 +23,14 @@ The canvas and networking workflow below is available in the public app and the 
 
 Typing experiences and your own core narrative needs no API key. PDF extraction and AI drafting use the configured OpenRouter key. Sessions remain temporary: there is no account or database. Keep exports private and outside this repository.
 
+## Craft a résumé or clinical CV
+
+In **Résumé crafting**, choose **Industry / medtech** or **Residency / clinical medicine**, optionally describe the target role or program, and select the saved experiences to include. An industry draft emphasizes relevant contributions and collaboration; a clinical CV organizes supplied education, clinical/service work, research, publications, and honors. Both use the same underlying facts. The clinical format is an editable draft, not an ERAS application; consult your institution's preferred format ([AAMC CV guidance](https://www.aamc.org/learn-network/affinity-groups/orr/curriculum-vitae)).
+
+Draft once, check the supporting quotations, edit the wording, and choose **Keep**. Add your name and contact information if the draft uses placeholders. Download a text copy for Word or Google Docs, or open **Print / PDF** and choose **Save as PDF** in your browser's print dialog. You can keep up to six versions, including both profiles, in your exported story library. Changes to source experiences or the core narrative flag dependent versions for review and disable their downloads until a fresh version is reviewed. Existing older story-library backups still restore.
+
+Each personal draft makes one AI request; selecting experiences, editing, keeping, printing, and downloading do not. Matching citations and checking numbers do not guarantee a truthful résumé: check every role, date, degree status, publication status, and accomplishment before sharing. No automatic retry, invented sample substitution, new service, or additional API key is used.
+
 Live routes: `/` and `/workshop` open the studio; `/reflection` keeps the original quick exercise; `/book-workshop` keeps the seven-question *Body of Work* adaptation.
 
 ## Start here: Build 1

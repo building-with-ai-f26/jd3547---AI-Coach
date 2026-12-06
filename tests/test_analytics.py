@@ -89,5 +89,6 @@ class AnalyticsTests(unittest.TestCase):
                             "pdf-file", "restore-file", "import-cards", "experience-details",
                             "experience-tabs", "resume-entries", "role-filter", "networking-audience",
                             "networking-setting", "networking-purpose", "networking-selections",
-                            "review-story", "review-questions", "networking-artifacts"):
+                            "review-story", "review-questions", "networking-artifacts",
+                            "resume-target", "resume-experiences", "resume-artifacts", "resume-review-dock"):
                 self.assertIn(element, parser.private_ids, (path, element))

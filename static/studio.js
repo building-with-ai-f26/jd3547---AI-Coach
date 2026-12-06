@@ -10,13 +10,13 @@
     if (className) item.className = className;
     return item;
   };
-  const kinds = { core: "Core narrative", origin: "Origin story", anecdote: "Anecdote", adaptation: "For this context", networking: "Networking prep" };
+  const kinds = { core: "Core narrative", origin: "Origin story", anecdote: "Anecdote", adaptation: "For this context", networking: "Networking prep", resume: "Résumé crafting" };
   const reflectionLabels = { situation: "The situation", action: "Your contribution", outcome: "What happened", learning: "What it meant to you" };
   let config = null, state = null, version = 0, selectedId = null, editingId = null;
   let busy = false, needsRecovery = false, serverWorking = false, legacyPresent = false;
   let experienceDirty = false, coreDirty = false, reviewDirty = false, importDirty = false, contextDirty = false;
-  let networkingDirty = false, activeView = "canvas", activeLens = "all", showAll = false, resumeView = false;
-  const chosenDetails = new Map(), expandedCards = new Set();
+  let networkingDirty = false, resumeDirty = false, activeView = "canvas", activeLens = "all", showAll = false, resumeView = false;
+  const chosenDetails = new Map(), expandedCards = new Set(), resumeExperiences = new Set();
   const lensTerms = {
     medicine: /medic|clinic|patient|hospital|surg|health|care|physi|ortho|research|laboratory/i,
     technology: /technolog|product|engineer|design|develop|research|device|innovation|software|regulat|data/i,
@@ -65,15 +65,19 @@
   }
   function setView(view, focus = false) {
     activeView = view;
-    show("canvas-screen", view === "canvas"); show("networking-screen", view === "networking");
+    show("canvas-screen", view === "canvas"); show("networking-screen", view === "networking"); show("resume-screen", view === "resume");
     el("nav-canvas").setAttribute("aria-pressed", String(view === "canvas"));
     el("nav-networking").setAttribute("aria-pressed", String(view === "networking"));
-    if (focus) (view === "networking" ? el("networking-heading") : el("experience-heading")).scrollIntoView({ block: "start", behavior: "auto" });
+    el("nav-resume").setAttribute("aria-pressed", String(view === "resume"));
+    if (state) renderProgress();
+    if (focus) el(view === "networking" ? "networking-heading" : view === "resume" ? "resume-heading" : "experience-heading").scrollIntoView({ block: "start", behavior: "auto" });
   }
   function clearPrep() {
-    chosenDetails.clear(); expandedCards.clear(); showAll = false; activeLens = "all"; resumeView = false;
+    chosenDetails.clear(); expandedCards.clear(); resumeExperiences.clear(); showAll = false; activeLens = "all"; resumeView = false;
     ["networking-audience", "networking-setting", "networking-purpose", "role-filter"].forEach(id => { el(id).value = ""; });
     networkingDirty = false; activeView = "canvas"; show("selection-change", false);
+    resumeDirty = false; el("resume-target").value = "";
+    document.querySelectorAll('[name="resume-profile"]').forEach(input => { input.checked = input.value === "industry"; });
     document.querySelectorAll("[data-lens]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.lens === "all")));
   }
   function syncSelections() {
@@ -109,6 +113,9 @@
   }
   function restorePendingPrep() {
     const pending = state?.pending;
+    if (pending?.kind === "resume") {
+      setResumeChoices(pending); resumeDirty = false; activeView = "resume"; return;
+    }
     if (pending?.kind !== "networking") return;
     activeView = "networking";
     ["audience", "setting", "purpose"].forEach(field => { el("networking-" + field).value = pending.context?.[field] || ""; });
@@ -184,6 +191,61 @@
       const evidence = make("details", undefined, "evidence"); evidence.append(make("summary", "The words behind this brief"), evidenceNode(item.evidence)); card.append(evidence); container.append(card);
     });
   }
+  function resumeProfile() { return document.querySelector('[name="resume-profile"]:checked')?.value || "industry"; }
+  function setResumeChoices(item) {
+    document.querySelectorAll('[name="resume-profile"]').forEach(input => { input.checked = input.value === item.profile; });
+    el("resume-target").value = item.target || "";
+    resumeExperiences.clear();
+    (item.experience_ids || []).forEach(id => { if (state.experiences.some(experience => experience.id === id)) resumeExperiences.add(id); });
+  }
+  function renderResumeChoices() {
+    const experiences = state?.experiences || [], container = el("resume-experiences"); container.replaceChildren();
+    for (const id of resumeExperiences) if (!experiences.some(item => item.id === id)) resumeExperiences.delete(id);
+    if (!experiences.length) container.append(make("p", "Add an experience on your canvas first. Education, roles, research, projects, and service can all be useful.", "empty-selection"));
+    experiences.forEach(item => {
+      const label = make("label", undefined, "resume-experience");
+      const input = make("input"); input.type = "checkbox"; input.checked = resumeExperiences.has(item.id); input.dataset.resumeExperience = item.id;
+      input.addEventListener("change", () => { if (input.checked) resumeExperiences.add(item.id); else resumeExperiences.delete(item.id); resumeDirty = true; renderResumeSummary(); updateControls(); });
+      const words = make("span"); words.append(make("strong", item.title), make("small", item.details.length > 170 ? item.details.slice(0, 170) + "…" : item.details));
+      label.append(input, words); container.append(label);
+    });
+    renderResumeSummary();
+  }
+  function renderResumeSummary() {
+    text("resume-selection-count", `${resumeExperiences.size} of ${state?.experiences.length || 0} experiences selected`);
+    const clinical = resumeProfile() === "clinical";
+    text("resume-profile-note", clinical ? "An editable clinical CV draft. Review degree status, training, publications, and dates; this does not complete an ERAS application." : "A concise résumé focused on your relevant contributions. Only supported details belong in the draft.");
+    text("draft-resume", clinical ? "Draft my clinical CV" : "Draft my industry résumé");
+  }
+  function renderResumes() {
+    const items = state.resumes || [], container = el("resume-artifacts"); container.replaceChildren();
+    renderResumeChoices();
+    show("saved-resumes", items.length > 0); show("resume-empty", !items.length && state.pending?.kind !== "resume");
+    show("resume-cap-note", items.length >= 6);
+    items.slice().reverse().forEach(item => {
+      const stale = item.status !== "kept", card = make("article", undefined, "panel resume-document");
+      card.append(make("span", stale ? "Review needed" : "Kept by you", "badge " + (stale ? "stale" : "kept")), make("h3", item.title));
+      card.append(make("p", [item.profile === "clinical" ? "Residency / clinical medicine" : "Industry / medtech", item.target].filter(Boolean).join(" · "), "small"));
+      card.append(make("pre", item.text, "resume-paper"));
+      const evidence = make("details", undefined, "evidence"); evidence.append(make("summary", "Sources behind this version"), evidenceNode(item.evidence)); card.append(evidence);
+      if (stale) card.append(make("p", "This version needs review. Prepare an updated draft from these experiences before downloading it.", "small resume-review-note"));
+      const actions = make("div", undefined, "actions");
+      if (!stale) {
+        const download = make("a", "Download text", "button secondary compact"); download.href = `/api/studio/resumes/${encodeURIComponent(item.id)}/download?format=txt`; download.download = ""; download.dataset.resumeExport = "true";
+        const print = make("a", "Print / Save PDF", "button secondary compact"); print.href = `/api/studio/resumes/${encodeURIComponent(item.id)}/print`; print.target = "_blank"; print.rel = "noopener"; print.dataset.resumeExport = "true";
+        actions.append(download, print);
+      }
+      const reuse = make("button", stale ? "Review an updated draft" : "Use these choices", "text-button"); reuse.type = "button"; reuse.dataset.resumeReuse = "true";
+      reuse.addEventListener("click", async () => {
+        if (busy || state.pending || needsRecovery || serverWorking) return;
+        if (resumeDirty && !(await confirmInPage("Replace your current résumé choices and target with this version’s choices? Your saved documents stay in the library.", "Use these choices"))) return;
+        setResumeChoices(item); resumeDirty = true; renderResumeChoices(); updateControls();
+        el("resume-form").scrollIntoView({block:"start"}); el("draft-resume").focus();
+        announce("Choices loaded. Select Draft to prepare a new version for review.");
+      });
+      actions.append(reuse); card.append(actions); container.append(card);
+    });
+  }
   function renderProgress() {
     const count = state.experiences.length, coreKept = state.core?.status === "kept", briefs = (state.networking || []).filter(item => item.status === "kept").length;
     text("journey-background", count ? `${count} experiences added` : "Add your background");
@@ -194,6 +256,7 @@
     if (state.import_review?.length) { action = "import"; message = "Review the suggested résumé entries. The ones you keep become your canvas."; label = "Review entries"; }
     else if (state.pending) { action = "review"; message = "Your draft is ready. Check the wording and sources, then decide what to keep."; label = "Review draft"; }
     else if (!count) { action = "add"; message = "Add your first experience or import a résumé. You can start with what you already know."; label = "Add experience"; }
+    else if (activeView === "resume") { action = "resume"; message = "Choose the version and experiences below. You can build a résumé before completing your career arc."; label = "Choose experiences"; }
     else if (!coreKept) { action = "core"; message = "Find a first version of your career arc. You can also choose details below and go straight to networking prep."; label = state.mode === "sample" || config?.live_ready ? "Find my career arc" : "Write my career arc"; }
     else { action = "networking"; message = "Choose details that fit your next conversation, then turn them into a brief you can review."; label = "Prepare a conversation"; }
     steps.dataset.nextAction = action; text("next-step-message", message); text("next-step-action", label);
@@ -222,7 +285,7 @@
       dialog.showModal();
     });
   }
-  const dirty = () => experienceDirty || coreDirty || reviewDirty || importDirty || contextDirty || networkingDirty;
+  const dirty = () => experienceDirty || coreDirty || reviewDirty || importDirty || contextDirty || networkingDirty || resumeDirty;
   async function discardUnsaved() {
     if (!(experienceDirty || coreDirty || reviewDirty || importDirty)) return true;
     if (!(await confirmInPage("You have wording that has not been saved. Continue without those changes? Your last saved library stays.", "Continue without changes"))) return false;
@@ -289,9 +352,12 @@
     el("export").setAttribute("aria-disabled", String(!state || busy || importing || serverWorking));
     el("library").setAttribute("aria-busy", String(busy || serverWorking));
     el("draft-networking").disabled = locked || !aiReady || pending || importing || !chosenDetails.size || !el("networking-audience").value.trim();
+    el("draft-resume").disabled = locked || !aiReady || pending || importing || !resumeExperiences.size || (state?.resumes?.length || 0) >= 6;
+    document.querySelectorAll('#resume-form input, #resume-form textarea, [data-resume-reuse], #resume-select-all, #resume-clear').forEach(control => { control.disabled = locked || pending || importing; });
+    document.querySelectorAll('[data-resume-export]').forEach(link => { link.setAttribute("aria-disabled", String(locked)); });
     document.querySelectorAll("[data-detail-choice], [data-remove-detail]").forEach(control => { control.disabled = locked || pending || importing; });
     el("next-step-action").disabled = locked || (el("next-step-action").dataset.nextAction === "add" && sample);
-    if (locked) ["new-experience", "upload", "draft-networking"].forEach(id => { el(id).disabled = true; });
+    if (locked) ["new-experience", "upload", "draft-networking", "draft-resume"].forEach(id => { el(id).disabled = true; });
     show("working", busy || serverWorking);
     if (!busy && serverWorking) text("working-message", "The server is still finishing your previous request. Use “Reload saved library” to check for the result.");
   }
@@ -305,6 +371,7 @@
     state = next; version = next.version; legacyPresent = false; needsRecovery = serverWorking = false;
     if (state.pending?.kind === "adaptation") contextDirty = false;
     if (state.pending?.kind === "networking") { networkingDirty = false; activeView = "networking"; }
+    if (state.pending?.kind === "resume") { resumeDirty = false; activeView = "resume"; }
     syncSelections();
     if (!state.experiences.some(item => item.id === selectedId)) selectedId = state.experiences[0]?.id || null;
     experienceDirty = coreDirty = reviewDirty = importDirty = false;
@@ -393,10 +460,13 @@
     el("review-name").value = pending.title || ""; el("review-text").value = pending.text || "";
     el("review-angle").value = pending.angle || ""; el("review-question").value = pending.question || "";
     show("review-adaptation", pending.kind === "adaptation");
-    const networking = pending.kind === "networking";
-    el(networking ? "networking-review-dock" : "canvas-review-dock").append(el("review-panel"));
-    show("review-networking", networking); text("review-text-label", networking ? "Your introduction" : "Wording");
-    el("review-text").maxLength = networking ? 1200 : 2000;
+    const networking = pending.kind === "networking", resume = pending.kind === "resume";
+    el(resume ? "resume-review-dock" : networking ? "networking-review-dock" : "canvas-review-dock").append(el("review-panel"));
+    show("review-networking", networking); text("review-text-label", resume ? "Your résumé or clinical CV — edit before keeping" : networking ? "Your introduction" : "Wording");
+    text("review-title", resume ? "Review your document." : "Does this sound like you?");
+    el("review-panel").classList.toggle("resume-review", resume);
+    el("review-text").maxLength = resume ? 9000 : networking ? 1200 : 2000;
+    el("review-text").rows = resume ? 24 : 6;
     el("review-story").value = pending.story || ""; el("review-questions").value = (pending.questions || []).join("\n");
     el("review-evidence").replaceChildren(evidenceNode(pending.evidence));
   }
@@ -409,7 +479,7 @@
     text("mode-label", state.mode === "sample" ? "FICTIONAL STORY LIBRARY" : "YOUR STORY LIBRARY");
     text("core-text", state.core?.text || "What connects your experiences, interests, and direction? Start with an experience; let the thread emerge.");
     text("core-status", state.core?.status === "needs_review" ? "Review needed" : state.core ? "Kept by you" : "To discover");
-    renderExperience(); renderImport(); renderReview(); renderCanvas(); renderSelections(); renderNetworking(); renderProgress(); setView(activeView);
+    renderExperience(); renderImport(); renderReview(); renderCanvas(); renderSelections(); renderNetworking(); renderResumes(); renderProgress(); setView(activeView);
     const previous = el("context-origin").value, picker = el("context-origin"); picker.replaceChildren();
     const validOrigins = (state.origins || []).filter(item => item.status === "kept");
     if (!validOrigins.length) { const option = make("option", "Keep an origin story first"); option.value = ""; picker.append(option); }
@@ -458,6 +528,10 @@
       data.context = { audience: el("networking-audience").value.trim(), setting: el("networking-setting").value.trim(), purpose: el("networking-purpose").value.trim() };
       data.selections = [...chosenDetails.values()].map(({ source_id, quote }) => ({ source_id, quote }));
     }
+    if (kind === "resume") {
+      if (!resumeExperiences.size) { displayError("Choose at least one experience for this résumé."); return; }
+      data.profile = resumeProfile(); data.target = el("resume-target").value.trim(); data.experience_ids = [...resumeExperiences];
+    }
     await perform(async () => {
       track("draft_requested", kind);
       acceptState(await request("/api/studio/generate", data), "Your draft is ready to review.");
@@ -497,7 +571,7 @@
     event.preventDefault();
     const data = { version, title: el("experience-name").value.trim(), details: el("experience-description").value.trim(), reflection: Object.fromEntries(Object.keys(reflectionLabels).map(key => [key, el(`reflection-${key}`).value.trim()])) };
     if (editingId) data.id = editingId;
-    const hasDependentStories = editingId && (state.core || [...state.origins, ...state.anecdotes, ...state.adaptations, ...(state.networking || [])].some(item => item.experience_id === editingId || item.evidence?.some(ref => ref.source_id.startsWith(editingId + ":")) || item.selections?.some(ref => ref.source_id.startsWith(editingId + ":"))));
+    const hasDependentStories = editingId && (state.core || [...state.origins, ...state.anecdotes, ...state.adaptations, ...(state.networking || []), ...(state.resumes || [])].some(item => item.experience_id === editingId || item.experience_ids?.includes(editingId) || item.evidence?.some(ref => ref.source_id.startsWith(editingId + ":")) || item.selections?.some(ref => ref.source_id.startsWith(editingId + ":"))));
     if (experienceDirty && hasDependentStories && !(await confirmInPage("Saving this changed experience marks its related stories for review. Earlier wording stays in your record, but new drafts will use the updated material.", "Save and mark for review"))) return;
     await perform(async () => {
       const next = await request("/api/studio/experience", data);
@@ -566,10 +640,16 @@
     if (!(await confirmInPage("Starting over clears this session’s library. Export it first to keep a copy you can restore. This will also clear unsaved typing.", "Start over"))) return;
     await perform(async () => { await request("/api/reset", {}); state = null; selectedId = null; clearPrep(); experienceDirty = coreDirty = reviewDirty = importDirty = false; const saved = await request("/api/studio/state"); version = saved.current_version; legacyPresent = saved.legacy_present; needsRecovery = serverWorking = false; contextDirty = false; el("context-audience").value = ""; el("context-purpose").value = ""; render(); announce("Ready for a new library."); });
   });
-  ["nav-canvas", "back-to-canvas", "edit-networking-selection"].forEach(id => el(id).addEventListener("click", () => setView("canvas", true)));
+  ["nav-canvas", "back-to-canvas", "edit-networking-selection", "resume-back-to-canvas"].forEach(id => el(id).addEventListener("click", () => setView("canvas", true)));
   ["nav-networking", "canvas-networking", "tool-networking"].forEach(id => el(id).addEventListener("click", () => { renderSelections(); setView("networking", true); }));
   el("networking-form").addEventListener("input", () => { networkingDirty = true; updateControls(); });
   el("networking-form").addEventListener("submit", event => { event.preventDefault(); generate("networking"); });
+  ["nav-resume", "tool-resume"].forEach(id => el(id).addEventListener("click", () => { renderResumeChoices(); setView("resume", true); updateControls(); }));
+  el("resume-form").addEventListener("input", () => { resumeDirty = true; renderResumeSummary(); updateControls(); });
+  el("resume-form").addEventListener("submit", event => { event.preventDefault(); generate("resume"); });
+  el("resume-select-all").addEventListener("click", () => { (state?.experiences || []).forEach(item => resumeExperiences.add(item.id)); resumeDirty = true; renderResumeChoices(); updateControls(); });
+  el("resume-clear").addEventListener("click", () => { resumeExperiences.clear(); resumeDirty = true; renderResumeChoices(); updateControls(); });
+  el("resume-artifacts").addEventListener("click", event => { if (event.target.closest('[data-resume-export][aria-disabled="true"]')) event.preventDefault(); });
   el("role-filter").addEventListener("input", () => { renderCanvas(); updateControls(); });
   document.querySelectorAll("[data-lens]").forEach(button => button.addEventListener("click", () => {
     activeLens = button.dataset.lens; el("role-filter").value = "";
@@ -582,7 +662,8 @@
     const action = el("next-step-action").dataset.nextAction;
     if (action === "add") { if (await discardUnsaved()) openExperience(); }
     else if (action === "import") el("import-panel").scrollIntoView({ block: "start" });
-    else if (action === "review") { setView(state.pending?.kind === "networking" ? "networking" : "canvas"); el("review-panel").scrollIntoView({ block: "start" }); }
+    else if (action === "review") { setView(state.pending?.kind === "resume" ? "resume" : state.pending?.kind === "networking" ? "networking" : "canvas"); el("review-panel").scrollIntoView({ block: "start" }); }
+    else if (action === "resume") { setView("resume"); el("resume-form").scrollIntoView({block:"start"}); }
     else if (action === "core") { setView("canvas"); if (state.mode === "sample" || config.live_ready) generate("core"); else el("write-core").click(); }
     else setView("networking", true);
   });
