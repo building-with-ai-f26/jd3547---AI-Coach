@@ -177,7 +177,7 @@
     show("saved-networking", items.length > 0); show("networking-empty", !items.length && state.pending?.kind !== "networking");
     items.slice().reverse().forEach(item => {
       const card = make("article", undefined, "panel networking-brief");
-      card.append(make("span", item.status === "needs_review" ? "Source changed · make a fresh draft" : "Kept by you", "badge"), make("h3", item.title));
+      card.append(make("span", item.status === "needs_review" ? "Review needed" : "Kept by you", "badge"), make("h3", item.title));
       card.append(make("p", [item.context?.audience, item.context?.setting].filter(Boolean).join(" · "), "small"));
       [["Your introduction", item.text], ["A story to bring", item.story]].forEach(([heading, words]) => { const section = make("section", undefined, "brief-section"); section.append(make("h4", heading), make("p", words, "preserve")); card.append(section); });
       const questions = make("section", undefined, "brief-section"); questions.append(make("h4", "Questions to ask")); const list = make("ul"); (item.questions || []).forEach(question => list.append(make("li", question))); questions.append(list); card.append(questions);
@@ -334,7 +334,7 @@
     items.slice().reverse().forEach(item => {
       const card = make("article", undefined, "artifact-card");
       if (type === "origin" && item.id === el("context-origin").value) card.classList.add("is-selected");
-      card.append(make("span", item.status === "needs_review" ? "Source changed · needs review" : "Kept by you", "badge " + (item.status === "needs_review" ? "stale" : "kept")), make("h3", item.title), make("p", item.text, "artifact-text"));
+      card.append(make("span", item.status === "needs_review" ? "Review needed" : "Kept by you", "badge " + (item.status === "needs_review" ? "stale" : "kept")), make("h3", item.title), make("p", item.text, "artifact-text"));
       if (item.context) card.append(make("p", [item.context.audience, item.context.setting].filter(Boolean).join(" · "), "context-caption"));
       if (item.angle) { const angle = make("div", undefined, "artifact-angle"); angle.append(make("strong", "Experience emphasis"), make("p", item.angle)); card.append(angle); }
       if (item.question) { const question = make("div", undefined, "artifact-question"); question.append(make("strong", "Bring this question"), make("p", item.question)); card.append(question); }
@@ -408,7 +408,7 @@
     show("sample-note", state.mode === "sample"); show("ai-unavailable", state.mode !== "sample" && !config.live_ready);
     text("mode-label", state.mode === "sample" ? "FICTIONAL STORY LIBRARY" : "YOUR STORY LIBRARY");
     text("core-text", state.core?.text || "What connects your experiences, interests, and direction? Start with an experience; let the thread emerge.");
-    text("core-status", state.core?.status === "needs_review" ? "Material changed · revisit this" : state.core ? "Kept by you" : "To discover");
+    text("core-status", state.core?.status === "needs_review" ? "Review needed" : state.core ? "Kept by you" : "To discover");
     renderExperience(); renderImport(); renderReview(); renderCanvas(); renderSelections(); renderNetworking(); renderProgress(); setView(activeView);
     const previous = el("context-origin").value, picker = el("context-origin"); picker.replaceChildren();
     const validOrigins = (state.origins || []).filter(item => item.status === "kept");
