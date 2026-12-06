@@ -7,7 +7,7 @@
 - **Product Page & Living PRD:** [AI Coach Product Page](https://building-with-ai-f26.github.io/jd3547---AI-Coach/)
 - **Public app:** [Open Story Studio](https://jd3547-ai-coach.onrender.com/)
 
-**Live now: Career canvas and networking prep.** See individual résumé entries together, develop an overall career story, and select specific details for a networking introduction, short story, and conversation questions. Render deployed revision `a9815f47154590b01ea9b385a56fc0b4f8f73b97` on December 5, 2026; the deployment started at 8:35:59 AM New York time and succeeded in 39.5 seconds. Automatic deploys remain off; a GitHub push alone does not update the public app. Earlier build submissions remain separate historical records.
+**Live now: Career canvas, networking prep, and résumé crafting.** Organize individual experiences, develop a career arc, prepare conversations, and create industry/medtech or residency/clinical résumé versions. Render deployed revision `227b3cd8a2a1a4ad858beb9b8f8e81628dffa634` on December 6, 2026; the deployment started at 1:06:30 PM New York time and succeeded in 39.9 seconds. Automatic deploys remain off; a GitHub push alone does not update the public app. See [the résumé release record](journal/resume-crafting-dec6.md) for verification and limits. Earlier build submissions remain separate historical records.
 
 Open the public app, or follow [Run on your Mac](#run-on-your-mac) for a local copy. The GitHub Pages Product Page describes the project; Render runs the public app. The free service may need about a minute to wake after inactivity.
 
