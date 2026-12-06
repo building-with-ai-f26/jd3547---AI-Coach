@@ -167,6 +167,58 @@ class ExperienceValidationTests(unittest.TestCase):
         with self.assertRaises(CoachError):
             validate_experiences({"experiences": [card, duplicate]}, DOCUMENT_PAGES)
 
+    def test_numeric_recovery_keeps_good_card_and_replaces_bad_summary_with_source(self):
+        good = deepcopy(EXPERIENCES[0])
+        bad = dict(deepcopy(EXPERIENCES[1]), title="Research lead since 2024", details="Led 9000 recycling projects.")
+        data = {"experiences": [good, bad]}
+        original = deepcopy(data)
+        with self.assertRaises(CoachError):
+            validate_experiences(data, DOCUMENT_PAGES)
+        cards = validate_experiences(data, DOCUMENT_PAGES, recover_numeric_mismatch=True)
+        self.assertEqual(cards[0], good)
+        self.assertEqual(cards[1], {"title": "Résumé excerpt for review", "details": bad["evidence"]["text"],
+                                   "evidence": bad["evidence"], "source_fallback": True})
+        self.assertNotIn("9000", str(cards))
+        self.assertNotIn("2024", str(cards))
+        self.assertEqual(data, original)
+
+    def test_numeric_recovery_preserves_schema_source_duplicate_and_count_checks(self):
+        bad = dict(deepcopy(EXPERIENCES[0]), title="My work in 2024")
+        invalid = [{"experiences": [dict(bad, source_fallback=True)]},
+                   {"experiences": [dict(bad, evidence={"page": 1, "text": "Invented activity with 2024 volunteers."})]},
+                   {"experiences": [dict(bad, evidence={"page": 2, "text": bad["evidence"]["text"]})]},
+                   {"experiences": [bad, bad]}, {"experiences": [bad] * 7}]
+        for data in invalid:
+            with self.subTest(data=data), self.assertRaises(CoachError):
+                validate_experiences(data, DOCUMENT_PAGES, recover_numeric_mismatch=True)
+
+    def test_numeric_recovery_long_quote_ends_at_word_boundary(self):
+        quote = "  " + "I organized volunteer orientations with a colleague. " * 20 + "\n"
+        pages = [{"page": 1, "text": quote}]
+        card = {"title": "Orientation in 2024", "details": "I helped with orientation.", "evidence": {"page": 1, "text": quote}}
+        recovered = validate_experiences({"experiences": [card]}, pages, recover_numeric_mismatch=True)[0]
+        details = recovered["details"]
+        self.assertLessEqual(len(details), 600)
+        self.assertGreaterEqual(len(details.split()), 3)
+        self.assertTrue(quote.lstrip().startswith(details))
+        self.assertTrue(quote[quote.index(details) + len(details)].isspace())
+        self.assertEqual(recovered["evidence"], card["evidence"])
+        unusable = "x" * 700 + " two words"
+        card["evidence"]["text"] = unusable
+        with self.assertRaises(CoachError):
+            validate_experiences({"experiences": [card]}, [{"page": 1, "text": unusable}], recover_numeric_mismatch=True)
+
+    def test_distinct_source_quotes_can_share_the_same_truncated_review_excerpt(self):
+        prefix = "I helped prepare community events with volunteers. " * 14
+        quotes = [prefix + "Later I organized the tables.", prefix + "Later I welcomed the visitors."]
+        cards = [{"title": f"Role in {2024 + index}", "details": "I helped at community events.",
+                  "evidence": {"page": 1, "text": quote}} for index, quote in enumerate(quotes)]
+        pages = [{"page": 1, "text": "\n".join(quotes)}]
+        recovered = validate_experiences({"experiences": cards}, pages, recover_numeric_mismatch=True)
+        self.assertEqual(len(recovered), 2)
+        self.assertEqual(recovered[0]["details"], recovered[1]["details"])
+        self.assertNotEqual(recovered[0]["evidence"], recovered[1]["evidence"])
+
 
 class ProviderTests(unittest.TestCase):
     def setUp(self):
@@ -366,6 +418,18 @@ class ProviderTests(unittest.TestCase):
             LiveCoach().extract_experiences(DOCUMENT_PAGES, SETTINGS)
         self.assertNotIn("Private provider", str(caught.exception))
         self.assertNotIn(SETTINGS["OPENROUTER_API_KEY"], str(caught.exception))
+
+    def test_numeric_recovery_is_explicit_and_uses_one_provider_call(self):
+        bad = dict(deepcopy(EXPERIENCES[1]), title="Research in 2024")
+        self.post.return_value = response_for(json.dumps({"experiences": [EXPERIENCES[0], bad]}))
+        cards = LiveCoach().extract_experiences(DOCUMENT_PAGES, SETTINGS, max_cards=24, recover_numeric_mismatch=True)
+        self.post.assert_called_once()
+        self.assertEqual(cards[0], EXPERIENCES[0])
+        self.assertTrue(cards[1]["source_fallback"])
+        self.post.reset_mock()
+        with self.assertRaises(CoachError):
+            LiveCoach().extract_experiences(DOCUMENT_PAGES, SETTINGS, max_cards=24)
+        self.post.assert_called_once()
 
 
 if __name__ == "__main__":

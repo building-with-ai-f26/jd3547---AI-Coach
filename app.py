@@ -327,7 +327,8 @@ def create_app(config=None, coach=None):
                 entry = sessions.get(ticket[0])
                 if not entry or entry["operation"] != ticket[1] or entry["version"] != ticket[2]:
                     return error("This session was restarted. The upload was discarded.", 409)
-            cards = generator.extract_experiences(pages, app.config, max_cards=studio.MAX_EXPERIENCES)
+            cards = generator.extract_experiences(pages, app.config, max_cards=studio.MAX_EXPERIENCES,
+                                                 recover_numeric_mismatch=True)
             state = studio.set_import_candidates(old, cards, name)
         except (DocumentError, studio.StudioError) as exc:
             return finish(ticket, failure=exc, failure_status=400)

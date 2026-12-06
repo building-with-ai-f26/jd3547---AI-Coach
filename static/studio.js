@@ -370,15 +370,20 @@
     text("import-description", state?.import_document ? `Suggested experiences from ${state.import_document}` : "Suggested experiences from your document");
     cards.forEach((card, index) => {
       const article = make("article", undefined, "import-card"); article.dataset.cardId = card.id;
-      const check = make("input"); check.type = "checkbox"; check.checked = true; check.dataset.field = "include";
+      if (card.source_fallback) {
+        article.append(make("p", "Original résumé text · review needed", "badge stale"));
+        article.append(make("p", "We couldn't verify a number or date in the AI summary, so we've replaced it with your original résumé text. Review it, give it a useful name, then select Keep this experience if you want it on your canvas.", "small"));
+        if ((card.evidence?.text || "").trim() !== card.details) article.append(make("p", "The editable text shows the beginning of this passage. The full source quotation is below; include any important context when editing.", "small"));
+      }
+      const check = make("input"); check.type = "checkbox"; check.checked = !card.source_fallback; check.dataset.field = "include";
       const label = make("label", undefined, "check-label"); label.append(check, make("span", "Keep this experience")); article.append(label);
-      [["title", "A short name", 120], ["details", "Experience summary", 600]].forEach(([field, labelText, maximum]) => {
+      [["title", "A short name", 120], ["details", card.source_fallback ? "Original résumé excerpt — edit if needed" : "Experience summary", 600]].forEach(([field, labelText, maximum]) => {
         const id = `import-${index}-${field}`, label = make("label", labelText), input = make(field === "title" ? "input" : "textarea");
         label.htmlFor = id; input.id = id; input.maxLength = maximum; input.dataset.field = field; input.value = card[field] || "";
         if (field === "title") input.type = "text"; else input.rows = 3;
         article.append(label, input);
       });
-      const details = make("details", undefined, "evidence"); details.append(make("summary", `Check the source · page ${card.evidence?.page || "?"}`), make("blockquote", card.evidence?.text || "")); article.append(details); container.append(article);
+      const details = make("details", undefined, "evidence"); details.open = Boolean(card.source_fallback); details.append(make("summary", `Check the source · page ${card.evidence?.page || "?"}`), make("blockquote", card.evidence?.text || "")); article.append(details); container.append(article);
     });
   }
   function renderReview() {

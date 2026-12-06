@@ -159,11 +159,19 @@ def set_import_candidates(state, cards, document_name):
     result = deepcopy(state)
     result["import_document"] = _text(document_name, 160, True)
     for card in cards:
-        if not isinstance(card, dict) or set(card) != {"title", "details", "evidence"}:
+        if (not isinstance(card, dict)
+                or set(card) not in ({"title", "details", "evidence"},
+                                     {"title", "details", "evidence", "source_fallback"})
+                or ("source_fallback" in card and card["source_fallback"] is not True)):
             raise StudioError("The résumé cards could not be checked. Please try again.")
         evidence = _pdf_evidence(card["evidence"])
-        result["import_review"].append({"id": _id("import"), "title": _text(card["title"], 120, True),
-                                        "details": _text(card["details"], 600, True), "evidence": evidence})
+        candidate = {"id": _id("import"), "title": _text(card["title"], 120, True),
+                     "details": _text(card["details"], 600, True), "evidence": evidence}
+        if card.get("source_fallback"):
+            if candidate["details"] not in evidence["text"]:
+                raise StudioError("The original résumé excerpt could not be checked. Please try again.")
+            candidate["source_fallback"] = True
+        result["import_review"].append(candidate)
     return _exportable(result)
 
 
