@@ -41,4 +41,11 @@ Jason reported approximately **4 hours** of personal work for December 1–6. At
 
 ## Remaining hand-in work
 
-Record the two-minute video in the morning, upload it, add it to the public Product Page, then submit Product Page + live app + video links in Icerynk by December 7 at noon. Video and Build 5 submission remain pending. Do not claim an outside-user test or comparison with ordinary prompting without evidence.
+The final demo is recorded and added to the Product Page. Build 5 submission remains pending until the Product Page and video are live; hand-in is due December 7 at noon. Do not claim an outside-user test or comparison with ordinary prompting without evidence.
+
+
+## December 7 final demo
+
+Jason selected `ATLAS FINAL DEMO.mov` for submission. The published copy is `docs/assets/career-atlas-final-demo.mp4`: 146.083 seconds (2:26), 1920 × 1044, H.264 video and AAC audio, with fast-start playback. Conversion preserves the selected recording’s content and timing; no trimming or speed changes. The original MOV remains in Downloads. The recording is longer than the assignment’s requested two minutes.
+
+The Product Page includes the video player, direct video link, live app link, and existing evaluation scorecard. Its PRD and Build 5 log now reflect the December 7 audience-lens highlights at deployed revision `47480227f357ab65f62c90badc27e9cfd5652ae1`; see `networking-resume-highlights-dec7.md` for the checks. The December 6 rollback and cost readings remain separately dated. An independent unassisted walkthrough of the current flow remains unverified.
