@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-06",
+  "from": "fb7433062da77b6bf89a86c3ce4718d3eb80d50f",
+  "to": "234aa758e0a602a3859094c6f60589348dab1fcf",
+  "deployment": "dep-dcb2o4vlk1mc73c3ve9g",
+  "startedAt": "2026-12-07T03:46:27.816Z",
+  "renderDurationSeconds": 20.8,
+  "verifiedAtEpoch": 1796615245.928683,
+  "elapsedToHealthSeconds": 58.1,
+  "checks": [
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/studio/config",
+      "status": 200
+    },
+    {
+      "path": "/",
+      "status": 200
+    }
+  ],
+  "restoration": {
+    "revision": "fb7433062da77b6bf89a86c3ce4718d3eb80d50f",
+    "deployment": "dep-dcb2ou8jo6nc73d71r2g",
+    "renderDurationSeconds": 15.9,
+    "libraryRestored": true,
+    "exactParsedExportEquality": true
+  },
+  "security": {
+    "checkedAt": "2026-12-06T22:46:00-05:00",
+    "head": "49148e5",
+    "trackedFiles": 82,
+    "historyBlobs": 265,
+    "publicResources": 7,
+    "allPublicHTTP200": true,
+    "credentialMatches": 0,
+    "envTracked": false,
+    "scope": "Provider/private-key patterns plus exact configured local app key; bounded check, not proof of absence of all secrets."
+  },
+  "apiUsage": {
+    "checkedAt": "2026-12-06T22:45:00-05:00",
+    "decemberUSD": 0.297126,
+    "cumulativeUSD": 0.741558,
+    "limitUSD": 100,
+    "reset": "monthly",
+    "scope": "Project-key counters including tests, not per-user measurement; excludes coding-agent subscriptions."
+  },
+  "limitations": [
+    "No model calls were made for this drill.",
+    "No independent unassisted user test is claimed.",
+    "Temporary sessions still require export before restart.",
+    "Video and course submission remain pending."
+  ]
+}
