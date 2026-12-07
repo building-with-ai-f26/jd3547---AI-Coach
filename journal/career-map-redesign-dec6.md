@@ -15,4 +15,6 @@ Validation:
 
 Before deployment the open live session had already expired. Its still-visible content was captured privately outside this repository and checked against the available private backup. No private exports, user documents, or screenshots are included in this commit.
 
-Deployment and restoration verification will be recorded after the live release completes.
+Released commit `bdfc180d7ad6715400708fe2b69528de73e29d95` through Render deployment `dep-dcb200ou01pc73et6aeg` on December 6 at 9:55 PM Eastern. Render reported “Deploy succeeded / Live.” Automatic deployments remain off.
+
+Restored the verified private backup into a fresh live session, then downloaded a new export through the app. Full parsed JSON equality passed after normalizing the old backup's missing empty résumé collection: identifiers, wording, source quotations, relationships, review states, and every saved artifact were preserved exactly. The new live map and counts were visible; no browser console errors were observed. The post-deployment export and screenshot are private local artifacts outside this repository. No paid AI call was needed for deployment verification.
