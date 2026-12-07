@@ -28,9 +28,87 @@
   function tokens(value) {
     return new Set((normalized(value).match(/[a-z0-9]+/g) || []).filter(word => word.length > 2 && !ignored.has(word)));
   }
+  function reviewNote(value) {
+    const words = value.trim();
+    return /^(?:source\s*:|dates?\s+as\s+listed\b|to\s+confirm\b|mapped\s+from\s+(?:the\s+)?(?:cv|r[ée]sum[ée])\s+for\s+review\b)/i.test(words) ||
+      /^(?:present|current|dates?|role|responsibilities|contribution|ownership)\s+(?:requires?|needs?)\s+(?:confirmation|verification)\b/i.test(words) ||
+      /^(?:grant amount|funder|award recipient|individual contribution)\b.*\b(?:unstated|unspecified|not specified|not stated)\b/i.test(words) ||
+      /^(?:regulatory exploration|early commercialization (?:efforts|support))\s+(?:does|do)\s+not\s+establish\b/i.test(words);
+  }
   function metadata(candidate) {
-    return /^(?:source\s*:|dates?\s+as\s+listed\b|to\s+confirm\b)/i.test(candidate.quote.trim()) ||
+    return candidate.metadata === true || reviewNote(candidate.quote) ||
       /^(?:source|source metadata|dates as listed|to confirm)$/i.test((candidate.label || "").trim());
+  }
+  function partitionDetails(item, reflectionLabels = {}) {
+    const points = [], notes = [], seen = new Set();
+    if (!item || typeof item.id !== "string") return { points, notes };
+    const fields = [["details", "Experience", item.details], ...Object.entries(reflectionLabels).map(([field, label]) => [field, label, item.reflection?.[field]])];
+    fields.forEach(([field, label, value]) => {
+      if (typeof value !== "string") return;
+      // Classify a whole source line before splitting. A qualification on the
+      // same line stays attached to its claim rather than becoming a new choice.
+      value.split(/\r?\n/u).forEach(line => {
+        let rest = line.trim();
+        const note = reviewNote(rest);
+        while (rest) {
+          let end = rest.length;
+          if (end > 1100) {
+            end = rest.lastIndexOf(" ", 1100);
+            if (end < 1) end = 1100;
+          }
+          const quote = rest.slice(0, end).trim();
+          rest = rest.slice(end).trim();
+          if (!quote || seen.has(quote)) continue;
+          seen.add(quote);
+          const detail = { source_id: item.id + ":" + field, quote, label };
+          (note || quote.split(/\s+/u).length < 3 ? notes : points).push(detail);
+        }
+      });
+    });
+    return { points, notes };
+  }
+  function inferLens(context) {
+    const value = normalized(context);
+    if (domains[1].context.test(value)) return "Medtech & industry";
+    if (domains[2].context.test(value)) return "Business & investing";
+    if (domains[0].context.test(value) || /\bmedical\b/.test(value)) return "Medicine & clinical practice";
+    return "Professional background";
+  }
+  function relevanceScorer(context) {
+    const value = normalized(context), terms = tokens(value);
+    const active = domains.filter(domain => domain.context.test(value));
+    return (candidate, title) => {
+      const quote = normalized(candidate.quote), heading = normalized(title);
+      const quoteTerms = tokens(quote), titleTerms = tokens(heading);
+      let score = 0;
+      terms.forEach(term => { if (quoteTerms.has(term)) score += 3; else if (titleTerms.has(term)) score += 1; });
+      active.forEach(domain => {
+        score += Math.min(4, new Set(quote.match(domain.words) || []).size) * 2;
+        if (heading.match(domain.words)) score += 1;
+      });
+      return score;
+    };
+  }
+  function libraryHighlights(experiences, context, lens = "") {
+    const scoreContext = relevanceScorer(context);
+    const focused = Boolean(String(lens || "").trim()) && normalized(lens).trim() !== "professional background";
+    const scoreLens = focused ? relevanceScorer(lens) : scoreContext;
+    const labels = { situation: "The situation", action: "Your contribution", outcome: "What happened", learning: "What it meant to you" };
+    const seen = new Set(), groups = [];
+    (Array.isArray(experiences) ? experiences : []).forEach((experience, index) => {
+      if (!experience || typeof experience.id !== "string" || !experience.id.trim() || seen.has(experience.id)) return;
+      seen.add(experience.id);
+      const title = typeof experience.title === "string" ? experience.title : "Experience";
+      const points = partitionDetails(experience, labels).points.map((point, order) => ({
+        point, order, focus: scoreLens(point, title), context: scoreContext(point, title)
+      })).filter(item => item.focus > 0).sort((a, b) => b.focus - a.focus || b.context - a.context || a.order - b.order).slice(0, 2);
+      if (!points.length) return;
+      groups.push({ index, focus: points[0].focus, context: points[0].context,
+        group: { experience_id: experience.id, title, points: points.map(item => item.point) } });
+    });
+    // The chosen lens controls relevance; context only orders equally relevant results.
+    // Scan the complete library before limiting the visible set. No arbitrary fallback.
+    return groups.sort((a, b) => b.focus - a.focus || b.context - a.context || a.index - b.index).slice(0, 6).map(item => item.group);
   }
   function suggestDetails(candidates, context) {
     const contextText = normalized(context), terms = tokens(contextText);
@@ -53,9 +131,8 @@
       });
       ranked.push({ candidate, experience, index, relevance, metadata: metadata(candidate) });
     });
-    // Prefer usable prose to copied bookkeeping, without changing any quotation.
-    const factual = ranked.filter(item => !item.metadata);
-    const pool = factual.length ? factual : ranked;
+    // Review notes stay available separately; never suggest them as talking points.
+    const pool = ranked.filter(item => !item.metadata);
     const matching = pool.filter(item => item.relevance > 0);
     const matched = matching.length > 0;
     const ordered = (matched ? matching : pool).slice().sort((a, b) => b.relevance - a.relevance || a.index - b.index);
@@ -74,5 +151,5 @@
     }
     return result;
   }
-  return Object.freeze({ suggestDetails });
+  return Object.freeze({ suggestDetails, partitionDetails, inferLens, libraryHighlights });
 });

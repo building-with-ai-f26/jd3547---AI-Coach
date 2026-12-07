@@ -16,8 +16,9 @@
   let busy = false, needsRecovery = false, serverWorking = false, legacyPresent = false;
   let experienceDirty = false, coreDirty = false, reviewDirty = false, importDirty = false, contextDirty = false;
   let networkingDirty = false, resumeDirty = false, activeView = "canvas", activeLens = "all", showAll = false, resumeView = false;
-  let libraryView = "map", prepStoryId = null, networkingSelectionMode = "automatic";
+  let libraryView = "map", prepStoryId = null, networkingSelectionMode = "automatic", networkingLensMode = "automatic";
   const chosenDetails = new Map(), expandedCards = new Set(), resumeExperiences = new Set();
+  const expandedInspector = new Set(), openReviewNotes = new Set();
   const lensTerms = {
     medicine: /medic|clinic|patient|hospital|surg|health|care|physi|ortho|research|laboratory/i,
     technology: /technolog|product|engineer|design|develop|research|device|innovation|software|regulat|data/i,
@@ -30,35 +31,16 @@
     return field === "details" ? item.title + "\n" + item.details : item.reflection?.[field] || "";
   }
   const detailKey = detail => detail.source_id + "\n" + detail.quote;
-  function snippets(value) {
-    const parts = [];
-    // Only slice contiguous source text. No paraphrasing or invented attributes.
-    const segments = value.split(/(?<=[.!?])\s+|\n+/u);
-    segments.forEach(segment => {
-      let rest = segment.trim();
-      while (rest.length > 1100) {
-        let split = rest.lastIndexOf(" ", 1100);
-        if (split < 1) split = 1100;
-        const piece = rest.slice(0, split).trim();
-        if (piece.split(/\s+/).length >= 3) parts.push(piece);
-        rest = rest.slice(split).trim();
-      }
-      if (rest && rest.split(/\s+/).length >= 3) parts.push(rest);
+  function detailSections(item) {
+    const sections = window.CareerAtlasSuggestions?.partitionDetails?.(item, reflectionLabels) || { points: [], notes: [] };
+    // A duplicate may already be selected from a different field. Keep that exact reference.
+    sections.points = sections.points.map(point => {
+      const chosen = [...chosenDetails.values()].find(detail => detail.source_id.split(":")[0] === item.id && detail.quote === point.quote);
+      return chosen ? { ...point, ...chosen, label: chosen.label || reflectionLabels[chosen.source_id.split(":")[1]] || point.label } : point;
     });
-    if (!parts.length && value.length <= 1200 && value.trim().split(/\s+/).length >= 3) parts.push(value.trim());
-    return [...new Set(parts)].filter(part => value.includes(part));
+    return sections;
   }
-  function detailsFor(item) {
-    const details = snippets(item.details).map(quote => ({ source_id: item.id + ":details", quote, label: "Experience" }));
-    Object.entries(reflectionLabels).forEach(([field, label]) => {
-      snippets(item.reflection?.[field] || "").forEach(quote => details.push({ source_id: item.id + ":" + field, quote, label }));
-    });
-    if (!details.length) {
-      const full = item.title + "\n" + item.details;
-      if (full.length <= 1200 && full.trim().split(/\s+/).length >= 3) details.push({ source_id: item.id + ":details", quote: full, label: "Experience" });
-    }
-    return details;
-  }
+  function detailsFor(item) { return detailSections(item).points; }
   function matchesLens(value) {
     const term = el("role-filter").value.trim().toLocaleLowerCase();
     if (term) return value.toLocaleLowerCase().includes(term);
@@ -131,9 +113,9 @@
     text("map-view-all", `See all ${experiences.length} experiences →`);
   }
   function clearPrep() {
-    networkingSelectionMode = "automatic";
-    chosenDetails.clear(); expandedCards.clear(); resumeExperiences.clear(); showAll = false; activeLens = "all"; resumeView = false;
-    ["networking-audience", "networking-setting", "networking-purpose", "role-filter"].forEach(id => { el(id).value = ""; });
+    networkingSelectionMode = "automatic"; networkingLensMode = "automatic";
+    chosenDetails.clear(); expandedCards.clear(); expandedInspector.clear(); openReviewNotes.clear(); resumeExperiences.clear(); showAll = false; activeLens = "all"; resumeView = false;
+    ["networking-audience", "networking-setting", "networking-purpose", "networking-lens", "role-filter"].forEach(id => { el(id).value = ""; });
     networkingDirty = false; activeView = "canvas"; libraryView = "map"; prepStoryId = null; show("selection-change", false);
     resumeDirty = false; el("resume-target").value = "";
     document.querySelectorAll('[name="resume-profile"]').forEach(input => { input.checked = input.value === "industry"; });
@@ -156,7 +138,7 @@
     const suggest = window.CareerAtlasSuggestions?.suggestDetails;
     if (!suggest) return; // Manual choices still work if the optional helper cannot load.
     networkingSelectionMode = "automatic";
-    const context = ["audience", "setting", "purpose"].map(field => el("networking-" + field).value.trim()).join(" ");
+    const context = ["audience", "setting", "purpose", "lens"].map(field => el("networking-" + field).value.trim()).join(" ");
     const candidates = state.experiences.flatMap(item => detailsFor(item).map(detail => ({ ...detail, title: item.title })));
     const suggestions = el("networking-audience").value.trim() ? suggest(candidates, context) : [];
     chosenDetails.clear();
@@ -198,6 +180,7 @@
     if (pending?.kind !== "networking") return;
     activeView = "networking"; networkingSelectionMode = "manual";
     ["audience", "setting", "purpose"].forEach(field => { el("networking-" + field).value = pending.context?.[field] || ""; });
+    el("networking-lens").value = pending.lens || ""; networkingLensMode = pending.lens ? "manual" : "automatic"; updateNetworkingLens();
     chosenDetails.clear();
     (pending.selections || []).forEach(detail => {
       const sourceSnapshot = sourceText(detail.source_id);
@@ -227,7 +210,7 @@
         const words = make("span"); if (detail.label !== "Experience") words.append(make("small", detail.label)); words.append(document.createTextNode(detail.quote));
         label.append(checkbox, words); card.append(label);
       });
-      if (!facets.length) card.append(make("p", item.details, "small preserve"));
+      if (!facets.length) card.append(make("p", "Open this experience to review its notes or add a talking point.", "small"));
       if (facets.length > 3) {
         const more = make("button", expanded ? "Show fewer details" : `Show ${facets.length - 3} more details`, "text-button facet-more"); more.type = "button";
         more.addEventListener("click", () => { if (expandedCards.has(item.id)) expandedCards.delete(item.id); else expandedCards.add(item.id); renderCanvas(); updateControls(); }); card.append(more);
@@ -261,6 +244,47 @@
       const remove = make("button", "Remove", "text-button"); remove.type = "button"; remove.dataset.removeDetail = "true";
       remove.addEventListener("click", () => chooseDetail(detail, false)); entry.append(remove); container.append(entry);
     });
+    updateNetworkingLens();
+  }
+  function updateNetworkingLens() {
+    if (networkingLensMode === "automatic") {
+      const audience = el("networking-audience").value.trim();
+      el("networking-lens").value = audience ? window.CareerAtlasSuggestions?.inferLens?.(audience) || "Professional background" : "";
+    }
+    text("networking-lens-note", networkingLensMode === "automatic" ? "Suggested from your audience. Change it to focus on a different angle." : "Your chosen lens stays as you edit the audience.");
+    text("networking-library-scope", `We’ll review all ${state?.experiences.length || 0} saved experiences and suggest talking points from those that fit this setting.`);
+  }
+  async function adjustBriefContext(item) {
+    if (busy || state?.pending || !(await discardUnsaved())) return;
+    if (networkingDirty && !(await confirmInPage("Replace the current conversation settings and detail choices with this brief’s context? Your saved briefs stay in your library.", "Use this brief’s context"))) return;
+    ["audience", "setting", "purpose"].forEach(field => { el("networking-" + field).value = item.context?.[field] || ""; });
+    networkingLensMode = item.lens ? "manual" : "automatic"; el("networking-lens").value = item.lens || "";
+    networkingSelectionMode = "automatic"; updateNetworkingLens(); suggestNetworkingDetails();
+    setView("networking", true); el("networking-lens").focus();
+  }
+  function networkingHighlightsNode(item) {
+    const section = make("section", undefined, "networking-highlights");
+    const context = Object.values(item.context || {}).join(" "), lens = item.lens || window.CareerAtlasSuggestions?.inferLens?.(item.context?.audience || context) || "Your audience";
+    section.append(make("h4", "Your résumé for this setting"), make("span", lens, "highlight-lens"));
+    const generated = Array.isArray(item.highlights);
+    const highlights = generated ? item.highlights : (window.CareerAtlasSuggestions?.libraryHighlights?.(state.experiences, context, lens) || []).map(group => ({ experience_id: group.experience_id, talking_points: group.points.map(point => point.quote), evidence: group.points.map(({source_id, quote}) => ({source_id, quote})) }));
+    section.append(make("p", generated ? "Relevant experiences and talking points to draw on as the conversation develops." : "Matches from your current library. Draft a new brief for tailored talking points you can edit and keep.", "small"));
+    const list = make("div", undefined, "experience-highlight-list");
+    highlights.forEach(highlight => {
+      const experience = state.experiences.find(entry => entry.id === highlight.experience_id); if (!experience) return;
+      const card = make("article", undefined, "experience-highlight");
+      card.append(make("h5", experience.title));
+      if (highlight.angle) card.append(make("p", highlight.angle, "highlight-angle"));
+      const points = make("ul"); highlight.talking_points.forEach(point => points.append(make("li", point))); card.append(points);
+      const source = make("details", undefined, "evidence"); source.append(make("summary", "Original supporting text"), evidenceNode(highlight.evidence)); card.append(source);
+      const view = make("button", "Explore this experience ↗", "text-button"); view.type = "button";
+      view.addEventListener("click", async () => { setLibraryView("experiences"); await selectExperience(experience.id, true); }); card.append(view); list.append(card);
+    });
+    if (!highlights.length) list.append(make("p", generated ? "No experience talking points were kept with this brief." : "No clear matches yet. Adjust the audience or lens to explore another angle.", "small"));
+    section.append(list);
+    const adjust = make("button", "Adjust audience or lens", "button secondary compact"); adjust.type = "button"; adjust.dataset.adjustBrief = "true";
+    adjust.addEventListener("click", () => adjustBriefContext(item)); section.append(adjust);
+    return section;
   }
   function renderNetworking() {
     const items = state.networking || [], container = el("networking-artifacts"); container.replaceChildren();
@@ -271,7 +295,8 @@
       card.append(make("p", [item.context?.audience, item.context?.setting].filter(Boolean).join(" · "), "small"));
       [["Your introduction", item.text], ["A story to bring", item.story]].forEach(([heading, words]) => { const section = make("section", undefined, "brief-section"); section.append(make("h4", heading), make("p", words, "preserve")); card.append(section); });
       const questions = make("section", undefined, "brief-section"); questions.append(make("h4", "Questions to ask")); const list = make("ul"); (item.questions || []).forEach(question => list.append(make("li", question))); questions.append(list); card.append(questions);
-      const evidence = make("details", undefined, "evidence"); evidence.append(make("summary", "The words behind this brief"), evidenceNode(item.evidence)); card.append(evidence); container.append(card);
+      card.append(networkingHighlightsNode(item));
+      const evidence = make("details", undefined, "evidence"); evidence.append(make("summary", "Sources for the introduction and example"), evidenceNode(item.evidence)); card.append(evidence); container.append(card);
     });
   }
   function resumeProfile() { return document.querySelector('[name="resume-profile"]:checked')?.value || "industry"; }
@@ -435,6 +460,8 @@
     el("export").setAttribute("aria-disabled", String(!state || busy || importing || serverWorking));
     el("library").setAttribute("aria-busy", String(busy || serverWorking));
     el("suggest-networking-details").disabled = locked || pending || importing || !state?.experiences?.length || !el("networking-audience").value.trim() || !window.CareerAtlasSuggestions;
+    document.querySelectorAll('#networking-form input, #networking-form textarea, #reset-networking-lens, [data-adjust-brief]').forEach(control => { control.disabled = locked || pending || importing; });
+    document.querySelectorAll('[data-highlight-field]').forEach(control => { control.disabled = locked || sample; });
     el("draft-networking").disabled = locked || !aiReady || pending || importing || !chosenDetails.size || !el("networking-audience").value.trim();
     el("draft-resume").disabled = locked || !aiReady || pending || importing || !resumeExperiences.size || (state?.resumes?.length || 0) >= 6;
     document.querySelectorAll('#resume-form input, #resume-form textarea, [data-resume-reuse], #resume-select-all, #resume-clear').forEach(control => { control.disabled = locked || pending || importing; });
@@ -527,14 +554,36 @@
   function renderInspectorFacets() {
     const container = el("inspector-facets"); container.replaceChildren();
     const item = state?.experiences.find(entry => entry.id === selectedId); if (!item) return;
-    container.append(make("h4", "Choose details for this conversation"));
-    detailsFor(item).forEach(detail => {
+    const { points, notes } = detailSections(item), expanded = expandedInspector.has(item.id);
+    const heading = make("div", undefined, "talking-points-heading");
+    heading.append(make("h4", "Talking points"), make("span", `${points.length} available`, "small"));
+    container.append(heading, make("p", "Networking prep suggests a starting selection. You can change it here.", "small talking-points-intro"));
+    const visible = expanded ? points : points.filter((point, index) => index < 4 || chosenDetails.has(detailKey(point)));
+    const groups = new Map();
+    visible.forEach(detail => {
+      if (!groups.has(detail.label)) {
+        const group = make("fieldset", undefined, "talking-point-group");
+        group.append(make("legend", detail.label)); groups.set(detail.label, group); container.append(group);
+      }
       const label = make("label", undefined, "experience-facet" + (matchesLens(detail.quote) ? " facet-match" : ""));
       const input = make("input"); input.type = "checkbox"; input.dataset.detailChoice = "true"; input.checked = chosenDetails.has(detailKey(detail));
       input.addEventListener("change", () => chooseDetail(detail, input.checked));
-      const words = make("span"); if (detail.label !== "Experience") words.append(make("small", detail.label)); words.append(document.createTextNode(detail.quote));
-      label.append(input, words); container.append(label);
+      label.append(input, make("span", detail.quote)); groups.get(detail.label).append(label);
     });
+    if (!points.length) container.append(make("p", "No talking points yet. Use Edit or go deeper to describe what you did.", "small"));
+    if (points.length > 4) {
+      const more = make("button", expanded ? "Show fewer talking points" : `Show all ${points.length} talking points`, "text-button facet-more"); more.type = "button";
+      more.addEventListener("click", () => { if (expanded) expandedInspector.delete(item.id); else expandedInspector.add(item.id); renderInspectorFacets(); updateControls(); });
+      container.append(more);
+    }
+    if (notes.length) {
+      const review = make("details", undefined, "talking-point-notes"); review.open = openReviewNotes.has(item.id);
+      review.append(make("summary", `Source notes & items to review (${notes.length})`));
+      review.append(make("p", "These stay in your experience record and aren’t suggested as conversation points.", "small"));
+      const list = make("ul"); notes.forEach(note => list.append(make("li", note.quote))); review.append(list);
+      review.addEventListener("toggle", () => { if (!review.isConnected) return; if (review.open) openReviewNotes.add(item.id); else openReviewNotes.delete(item.id); });
+      container.append(review);
+    }
     const related = el("inspector-related"); related.replaceChildren();
     [["origins", "Origin story"], ["anecdotes", "Anecdote"]].forEach(([collection, label]) => {
       state[collection].filter(story => story.experience_id === item.id || story.evidence?.some(ref => ref.source_id.startsWith(item.id + ":"))).forEach(story => {
@@ -598,6 +647,28 @@
     el("review-text").rows = resume ? 24 : 6;
     el("review-story").value = pending.story || ""; el("review-questions").value = (pending.questions || []).join("\n");
     el("review-evidence").replaceChildren(evidenceNode(pending.evidence));
+    renderHighlightReview(pending);
+  }
+  function renderHighlightReview(pending) {
+    const section = el("review-networking-highlights"); section.replaceChildren();
+    section.hidden = !Array.isArray(pending.highlights); if (section.hidden) return;
+    section.append(make("h3", "Your résumé for this setting"), make("span", pending.lens || "Your audience", "highlight-lens"), make("p", "Draw on different experiences as the conversation develops. Edit the talking points or leave out a card before keeping your brief.", "small"));
+    const omitted = pending.omitted_highlight_count;
+    if (Number.isInteger(omitted) && omitted > 0 && omitted <= 6) {
+      const notice = make("p", `${omitted === 1 ? "One suggestion was" : `${omitted} suggestions were`} left out because a number did not match its supporting text. The remaining suggestions are below; your saved experiences are unchanged.`, "highlight-review-notice small");
+      notice.setAttribute("role", "status"); section.append(notice);
+    }
+    pending.highlights.forEach((highlight, index) => {
+      const experience = state.experiences.find(entry => entry.id === highlight.experience_id);
+      const card = make("fieldset", undefined, "experience-highlight highlight-review"); card.dataset.highlightIndex = String(index);
+      card.append(make("legend", experience?.title || "Experience"));
+      const checkLabel = make("label", undefined, "check-label"), check = make("input"); check.type = "checkbox"; check.checked = true; check.dataset.highlightField = "include";
+      checkLabel.append(check, make("span", "Keep these talking points")); card.append(checkLabel);
+      const angleLabel = make("label", "Angle for this setting"), angle = make("textarea"); angle.id = `highlight-${index}-angle`; angleLabel.htmlFor = angle.id; angle.rows = 2; angle.maxLength = 400; angle.value = highlight.angle; angle.dataset.highlightField = "angle";
+      const pointsLabel = make("label", "Talking points · one per line"), points = make("textarea"); points.id = `highlight-${index}-points`; pointsLabel.htmlFor = points.id; points.rows = 4; points.maxLength = 1002; points.value = highlight.talking_points.join("\n"); points.dataset.highlightField = "points";
+      card.append(angleLabel, angle, pointsLabel, points);
+      const source = make("details", undefined, "evidence"); source.append(make("summary", "Original supporting text"), evidenceNode(highlight.evidence)); card.append(source); section.append(card);
+    });
   }
   function render() {
     document.body.classList.toggle("has-library", Boolean(state));
@@ -656,6 +727,8 @@
       if (!chosenDetails.size) { displayError("Enter your audience for suggestions, or add a detail from your canvas."); return; }
       data.context = { audience: el("networking-audience").value.trim(), setting: el("networking-setting").value.trim(), purpose: el("networking-purpose").value.trim() };
       data.selections = [...chosenDetails.values()].map(({ source_id, quote }) => ({ source_id, quote }));
+      if (!el("networking-lens").value.trim()) networkingLensMode = "automatic";
+      updateNetworkingLens(); data.include_highlights = true; data.lens = el("networking-lens").value.trim();
     }
     if (kind === "resume") {
       if (!resumeExperiences.size) { displayError("Choose at least one experience for this résumé."); return; }
@@ -733,6 +806,17 @@
         data.story = el("review-story").value.trim();
         data.questions = el("review-questions").value.split("\n").map(line => line.trim()).filter(Boolean);
         if (!data.questions.length || data.questions.length > 3 || data.questions.some(question => question.length > 300)) { displayError("Keep one to three questions, each no longer than 300 characters."); return; }
+        if (Array.isArray(state.pending.highlights)) {
+          data.highlights = [];
+          for (const card of el("review-networking-highlights").querySelectorAll('[data-highlight-index]')) {
+            if (!card.querySelector('[data-highlight-field="include"]').checked) continue;
+            const original = state.pending.highlights[Number(card.dataset.highlightIndex)];
+            const angle = card.querySelector('[data-highlight-field="angle"]').value.trim();
+            const talking_points = card.querySelector('[data-highlight-field="points"]').value.split("\n").map(line => line.trim()).filter(Boolean);
+            if (!angle || !talking_points.length || talking_points.length > 2 || talking_points.some(point => point.length > 500)) { displayError("For each experience, add an angle and one or two talking points, up to 500 characters each."); return; }
+            data.highlights.push({ ...original, angle, talking_points });
+          }
+        }
       }
       if (kind === "adaptation") { data.angle = el("review-angle").value.trim(); data.question = el("review-question").value.trim(); }
     }
@@ -777,9 +861,11 @@
   ["nav-networking", "canvas-networking", "tool-networking"].forEach(id => el(id).addEventListener("click", () => { renderSelections(); setView("networking", true); }));
   el("suggest-networking-details").addEventListener("click", () => suggestNetworkingDetails(true));
   el("networking-form").addEventListener("input", event => {
-    if (!["networking-audience", "networking-setting", "networking-purpose"].includes(event.target.id)) return;
-    networkingDirty = true; suggestNetworkingDetails(); updateControls();
+    if (!["networking-audience", "networking-setting", "networking-purpose", "networking-lens"].includes(event.target.id)) return;
+    if (event.target.id === "networking-lens") networkingLensMode = "manual";
+    networkingDirty = true; updateNetworkingLens(); suggestNetworkingDetails(); updateControls();
   });
+  el("reset-networking-lens").addEventListener("click", () => { networkingLensMode = "automatic"; networkingDirty = true; updateNetworkingLens(); suggestNetworkingDetails(); updateControls(); });
   el("networking-form").addEventListener("submit", event => { event.preventDefault(); generate("networking"); });
   ["nav-resume", "tool-resume"].forEach(id => el(id).addEventListener("click", () => { renderResumeChoices(); setView("resume", true); updateControls(); }));
   el("resume-form").addEventListener("input", () => { resumeDirty = true; renderResumeSummary(); renderMap(); updateControls(); });
