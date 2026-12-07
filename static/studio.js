@@ -16,7 +16,7 @@
   let busy = false, needsRecovery = false, serverWorking = false, legacyPresent = false;
   let experienceDirty = false, coreDirty = false, reviewDirty = false, importDirty = false, contextDirty = false;
   let networkingDirty = false, resumeDirty = false, activeView = "canvas", activeLens = "all", showAll = false, resumeView = false;
-  let libraryView = "map", prepStoryId = null;
+  let libraryView = "map", prepStoryId = null, networkingSelectionMode = "automatic";
   const chosenDetails = new Map(), expandedCards = new Set(), resumeExperiences = new Set();
   const lensTerms = {
     medicine: /medic|clinic|patient|hospital|surg|health|care|physi|ortho|research|laboratory/i,
@@ -131,6 +131,7 @@
     text("map-view-all", `See all ${experiences.length} experiences →`);
   }
   function clearPrep() {
+    networkingSelectionMode = "automatic";
     chosenDetails.clear(); expandedCards.clear(); resumeExperiences.clear(); showAll = false; activeLens = "all"; resumeView = false;
     ["networking-audience", "networking-setting", "networking-purpose", "role-filter"].forEach(id => { el(id).value = ""; });
     networkingDirty = false; activeView = "canvas"; libraryView = "map"; prepStoryId = null; show("selection-change", false);
@@ -144,9 +145,28 @@
       if (sourceText(detail.source_id) !== detail.sourceSnapshot) { chosenDetails.delete(key); removed++; }
     }
     if (removed) {
-      const message = "Some chosen details changed in your source and were removed from this selection. Choose them again on your canvas before making another brief.";
+      networkingSelectionMode = "manual";
+      const message = "Some chosen details changed in your source and were removed from this selection. Review your selection or refresh suggestions before making another brief.";
       text("selection-change", message); show("selection-change", true); announce(message);
     }
+  }
+  function suggestNetworkingDetails(refresh = false) {
+    if (!state || busy || needsRecovery || serverWorking || state.pending || state.import_review?.length) return;
+    if (!refresh && networkingSelectionMode !== "automatic") return;
+    const suggest = window.CareerAtlasSuggestions?.suggestDetails;
+    if (!suggest) return; // Manual choices still work if the optional helper cannot load.
+    networkingSelectionMode = "automatic";
+    const context = ["audience", "setting", "purpose"].map(field => el("networking-" + field).value.trim()).join(" ");
+    const candidates = state.experiences.flatMap(item => detailsFor(item).map(detail => ({ ...detail, title: item.title })));
+    const suggestions = el("networking-audience").value.trim() ? suggest(candidates, context) : [];
+    chosenDetails.clear();
+    suggestions.forEach(detail => {
+      const sourceSnapshot = sourceText(detail.source_id);
+      if (sourceSnapshot.includes(detail.quote)) chosenDetails.set(detailKey(detail), { ...detail, sourceSnapshot });
+    });
+    networkingDirty = true;
+    renderSelections(); renderCanvas(); renderInspectorFacets(); updateControls();
+    if (refresh) { show("selection-change", false); announce("Suggestions refreshed. You can remove details or add your own choices."); }
   }
   function chooseDetail(detail, checked) {
     const key = detailKey(detail);
@@ -160,6 +180,7 @@
       }
       chosenDetails.set(key, { ...detail, sourceSnapshot: sourceText(detail.source_id) });
     }
+    networkingSelectionMode = "manual";
     networkingDirty = true; renderCanvas(); renderSelections(); renderInspectorFacets(); updateControls();
   }
   async function selectExperience(id, scroll = false) {
@@ -175,7 +196,7 @@
       setResumeChoices(pending); resumeDirty = false; activeView = "resume"; return;
     }
     if (pending?.kind !== "networking") return;
-    activeView = "networking";
+    activeView = "networking"; networkingSelectionMode = "manual";
     ["audience", "setting", "purpose"].forEach(field => { el("networking-" + field).value = pending.context?.[field] || ""; });
     chosenDetails.clear();
     (pending.selections || []).forEach(detail => {
@@ -223,14 +244,17 @@
     show("experience-tabs", !resumeView); show("resume-view", resumeView);
     el("toggle-resume").setAttribute("aria-pressed", String(resumeView)); text("toggle-resume", resumeView ? "Return to canvas" : "Résumé view");
     const flat = el("resume-entries"); flat.replaceChildren(); experiences.forEach(item => { const entry = make("article"); entry.append(make("h3", item.title), make("p", item.details)); flat.append(entry); });
-    text("lens-note", hasFilter ? `${matches} of the ${visible.length} visible entries contain matching words. Highlights are a simple text match, not a judgment of relevance. Your choices stay the same.` : "Every experience stays visible. Select the details you want to bring into networking prep.");
-    text("selection-count", chosenDetails.size ? `${chosenDetails.size} ${chosenDetails.size === 1 ? "detail" : "details"} chosen for your conversation` : "No details chosen yet · select a checkbox to begin");
+    text("lens-note", hasFilter ? `${matches} of the ${visible.length} visible entries contain matching words. Highlights are a simple text match, not a judgment of relevance. Your choices stay the same.` : "Every experience stays visible. Networking prep suggests details for your audience; you can change them.");
+    text("selection-count", chosenDetails.size ? `${chosenDetails.size} ${chosenDetails.size === 1 ? "detail" : "details"} chosen for your conversation` : "Open networking prep to get suggestions for your audience");
     text("nav-selection-count", chosenDetails.size ? `(${chosenDetails.size})` : "");
     renderMap();
   }
   function renderSelections() {
     const container = el("networking-selections"); container.replaceChildren();
-    if (!chosenDetails.size) container.append(make("p", "Choose at least one detail on your canvas. You can use it right away, without writing a full origin story.", "empty-selection"));
+    const automatic = networkingSelectionMode === "automatic";
+    text("networking-selection-status", automatic ? "Suggested from your background for this conversation. Remove anything you don’t want to use." : "Your choices are kept as you edit the audience. Refresh suggestions to replace them with a new selection.");
+    text("suggest-networking-details", chosenDetails.size || !automatic ? "Refresh suggestions" : "Suggest details");
+    if (!chosenDetails.size) container.append(make("p", automatic ? "Tell us who you’re meeting, and we’ll suggest details from your background." : "No details selected. Refresh suggestions or add details from your canvas.", "empty-selection"));
     chosenDetails.forEach(detail => {
       const entry = make("div", undefined, "selected-detail"), source = state?.experiences.find(item => item.id === detail.source_id.split(":")[0]);
       entry.append(make("strong", source?.title || "Experience"), make("p", detail.quote));
@@ -316,8 +340,8 @@
     else if (state.pending) { action = "review"; message = "Your draft is ready. Check the wording and sources, then decide what to keep."; label = "Review draft"; }
     else if (!count) { action = "add"; message = "Add your first experience or import a résumé. You can start with what you already know."; label = "Add experience"; }
     else if (activeView === "resume") { action = "resume"; message = "Choose the version and experiences below. You can build a résumé before completing your career arc."; label = "Choose experiences"; }
-    else if (!coreKept) { action = "core"; message = state.core ? "Your core narrative is here. Review its wording when you’re ready; you can still explore experiences or prepare a conversation." : "Find a first version of your career arc. You can also choose details below and go straight to networking prep."; label = state.core ? "Review my career arc" : "Find my career arc"; }
-    else { action = "networking"; message = "Choose details that fit your next conversation, then turn them into a brief you can review."; label = "Prepare a conversation"; }
+    else if (!coreKept) { action = "core"; message = state.core ? "Your core narrative is here. Review its wording when you’re ready; you can still explore experiences or prepare a conversation." : "Find a first version of your career arc. You can also go straight to networking prep."; label = state.core ? "Review my career arc" : "Find my career arc"; }
+    else { action = "networking"; message = "Tell us who you’re meeting. We’ll suggest details you can change, then draft a brief for your review."; label = "Prepare a conversation"; }
     steps.dataset.nextAction = action; text("next-step-message", message); text("next-step-action", label);
   }
 
@@ -410,6 +434,7 @@
     ["review-name", "review-text", "review-angle", "review-question", "review-story", "review-questions"].forEach(id => { el(id).readOnly = Boolean(sample); });
     el("export").setAttribute("aria-disabled", String(!state || busy || importing || serverWorking));
     el("library").setAttribute("aria-busy", String(busy || serverWorking));
+    el("suggest-networking-details").disabled = locked || pending || importing || !state?.experiences?.length || !el("networking-audience").value.trim() || !window.CareerAtlasSuggestions;
     el("draft-networking").disabled = locked || !aiReady || pending || importing || !chosenDetails.size || !el("networking-audience").value.trim();
     el("draft-resume").disabled = locked || !aiReady || pending || importing || !resumeExperiences.size || (state?.resumes?.length || 0) >= 6;
     document.querySelectorAll('#resume-form input, #resume-form textarea, [data-resume-reuse], #resume-select-all, #resume-clear').forEach(control => { control.disabled = locked || pending || importing; });
@@ -488,7 +513,7 @@
   }
   function prepareFromStory(item) {
     if (busy || needsRecovery || serverWorking || state.pending || state.import_review?.length || item.status !== "kept") return;
-    prepStoryId = item.id;
+    prepStoryId = item.id; networkingSelectionMode = "manual";
     // Keep story wording as a reference; only currently matching source quotes enter generation.
     (item.evidence || []).forEach(ref => {
       const snapshot = sourceText(ref.source_id), key = detailKey(ref), id = ref.source_id.split(":")[0];
@@ -628,7 +653,7 @@
       data.context = { audience: el("context-audience").value.trim(), setting: el("context-setting").value, purpose: el("context-purpose").value.trim() };
     }
     if (kind === "networking") {
-      if (!chosenDetails.size) { displayError("Choose at least one detail from your canvas first."); return; }
+      if (!chosenDetails.size) { displayError("Enter your audience for suggestions, or add a detail from your canvas."); return; }
       data.context = { audience: el("networking-audience").value.trim(), setting: el("networking-setting").value.trim(), purpose: el("networking-purpose").value.trim() };
       data.selections = [...chosenDetails.values()].map(({ source_id, quote }) => ({ source_id, quote }));
     }
@@ -750,7 +775,11 @@
   el("map-view-all").addEventListener("click", () => setLibraryView("experiences", true));
   el("clear-prep-story").addEventListener("click", () => { prepStoryId = null; renderLibraryView(); });
   ["nav-networking", "canvas-networking", "tool-networking"].forEach(id => el(id).addEventListener("click", () => { renderSelections(); setView("networking", true); }));
-  el("networking-form").addEventListener("input", () => { networkingDirty = true; updateControls(); });
+  el("suggest-networking-details").addEventListener("click", () => suggestNetworkingDetails(true));
+  el("networking-form").addEventListener("input", event => {
+    if (!["networking-audience", "networking-setting", "networking-purpose"].includes(event.target.id)) return;
+    networkingDirty = true; suggestNetworkingDetails(); updateControls();
+  });
   el("networking-form").addEventListener("submit", event => { event.preventDefault(); generate("networking"); });
   ["nav-resume", "tool-resume"].forEach(id => el(id).addEventListener("click", () => { renderResumeChoices(); setView("resume", true); updateControls(); }));
   el("resume-form").addEventListener("input", () => { resumeDirty = true; renderResumeSummary(); renderMap(); updateControls(); });
