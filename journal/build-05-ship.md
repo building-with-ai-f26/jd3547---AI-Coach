@@ -39,9 +39,9 @@ A fresh read-only scan at December 6, 10:46 PM New York time checked 82 tracked 
 
 Jason reported approximately **4 hours** of personal work for December 1–6. At December 6, 10:45 PM New York time, OpenRouter's current-key API returned December usage of **$0.297126**, about **$0.30 through December 6**, and cumulative usage of **$0.741558**. These counters include all use on this key, including testing; they are not a measured per-user cost. The cap is **$100, resetting monthly**, with $99.702874 remaining at that reading. Reading the counter made no paid model call. Render uses its free tier; coding-agent subscriptions are separate.
 
-## Remaining hand-in work
+## Hand-in status
 
-The final demo is recorded and added to the Product Page. Build 5 submission remains pending until the Product Page and video are live; hand-in is due December 7 at noon. Do not claim an outside-user test or comparison with ordinary prompting without evidence.
+Build 5 was submitted December 7 at 8:37 AM New York time (Attempt 1). Icerynk confirmed “Submitted. Your instructor can see it.” The final video and Product Page were published and playback verified before hand-in. An independent unassisted walkthrough and comparison with ordinary prompting remain unverified; submission does not establish completion of those checks.
 
 
 ## December 7 final demo
@@ -49,3 +49,13 @@ The final demo is recorded and added to the Product Page. Build 5 submission rem
 Jason selected `ATLAS FINAL DEMO.mov` for submission. The published copy is `docs/assets/career-atlas-final-demo.mp4`: 146.083 seconds (2:26), 1920 × 1044, H.264 video and AAC audio, with fast-start playback. Conversion preserves the selected recording’s content and timing; no trimming or speed changes. The original MOV remains in Downloads. The recording is longer than the assignment’s requested two minutes.
 
 The Product Page includes the video player, direct video link, live app link, and existing evaluation scorecard. Its PRD and Build 5 log now reflect the December 7 audience-lens highlights at deployed revision `47480227f357ab65f62c90badc27e9cfd5652ae1`; see `networking-resume-highlights-dec7.md` for the checks. The December 6 rollback and cost readings remain separately dated. An independent unassisted walkthrough of the current flow remains unverified.
+
+
+### Submission receipt
+
+- Product Page: https://building-with-ai-f26.github.io/jd3547---AI-Coach/
+- Live app: https://jd3547-ai-coach.onrender.com/
+- Final video: https://building-with-ai-f26.github.io/jd3547---AI-Coach/assets/career-atlas-final-demo.mp4
+- Publication commit: `34a6d532861e3e1883e7512b2dfdeff47275e059`; GitHub Pages run `47832228521` succeeded. The public player loaded the 2:26 recording and playback advanced without a media error. The live app health returned HTTP 200.
+- Icerynk: Attempt 1, December 7, 2026 at 8:37 AM New York time. The main link is the Product Page; the submission note includes all three URLs and the actual video duration. A confirmation screenshot is saved privately outside the repository.
+- No Render deployment, model call, session restart, or library change was needed to publish the video or submit.
