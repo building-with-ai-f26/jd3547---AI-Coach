@@ -576,7 +576,6 @@
   }
   function render() {
     document.body.classList.toggle("has-library", Boolean(state));
-    document.querySelector(".hero h1").replaceChildren(document.createTextNode("Your story,"), state ? document.createTextNode(" ") : document.createElement("br"), document.createTextNode("connected."));
     show("studio-body", Boolean(config)); show("loading", !config); show("welcome", !state); show("library", Boolean(state)); show("legacy-warning", legacyPresent);
     if (!state) { updateControls(); return; }
     show("sample-note", state.mode === "sample"); show("ai-unavailable", state.mode !== "sample" && !config.live_ready);
@@ -732,7 +731,7 @@
     if (file.size > 200000) { displayError("Choose a story-library export up to 200 KB."); return; }
     let payload;
     try { payload = JSON.parse(await file.text()); } catch (_) { displayError("That file is not readable JSON. Choose a story-library export."); return; }
-    if (payload?.format !== "ai-coach-story-studio-v1") { displayError("Choose an export from the story studio. Earlier workshop exports are reference records and cannot be restored here."); return; }
+    if (payload?.format !== "ai-coach-story-studio-v1") { displayError("Choose a Career Atlas library export (earlier Story Studio library exports also work). Earlier workshop exports are reference records and cannot be restored here."); return; }
     if ((state || legacyPresent || dirty()) && !(await confirmInPage("Restoring this file replaces the current session’s library and any unsaved typing. Export your current library first if you want to keep it.", "Restore this library"))) return;
     await perform(async () => { const next = await request("/api/studio/restore", { version, payload, replace: Boolean(state || legacyPresent) }); clearPrep(); acceptState(next); track("restored"); }, "Checking and restoring your library…");
   });

@@ -1,11 +1,11 @@
-# AI Coach
+# Career Atlas
 
 > **One-line pitch:** An AI personal branding coach that helps professionals connect their experiences, strengths, and ambitions into a clear story about who they are and the value they bring.
 
 - **Builder:** Jason Daniels (`@jd3547-nyu`)
 - **Pod:** [Pod Name / Number]
-- **Product Page & Living PRD:** [AI Coach Product Page](https://building-with-ai-f26.github.io/jd3547---AI-Coach/)
-- **Public app:** [Open Story Studio](https://jd3547-ai-coach.onrender.com/)
+- **Product Page & Living PRD:** [Career Atlas Product Page](https://building-with-ai-f26.github.io/jd3547---AI-Coach/)
+- **Public app:** [Open Career Atlas](https://jd3547-ai-coach.onrender.com/)
 
 **Live now: Career canvas, networking prep, and résumé crafting.** Organize individual experiences, develop a career arc, prepare conversations, and create industry/medtech or residency/clinical résumé versions. Render deployed revision `227b3cd8a2a1a4ad858beb9b8f8e81628dffa634` on December 6, 2026; the deployment started at 1:06:30 PM New York time and succeeded in 39.9 seconds. Automatic deploys remain off; a GitHub push alone does not update the public app. See [the résumé release record](journal/resume-crafting-dec6.md) for verification and limits. Earlier build submissions remain separate historical records.
 
@@ -15,7 +15,7 @@ Open the public app, or follow [Run on your Mac](#run-on-your-mac) for a local c
 
 The canvas and networking workflow below is available in the public app and the current local source.
 
-1. Open [Story Studio](https://jd3547-ai-coach.onrender.com/) or your [local app](http://127.0.0.1:8787/). Add an experience, import and review individual résumé entries, or explore the fictional example. The canvas holds up to 24 experiences, within the export size limit.
+1. Open [Career Atlas](https://jd3547-ai-coach.onrender.com/) or your [local app](http://127.0.0.1:8787/). Add an experience, import and review individual résumé entries, or explore the fictional example. The canvas holds up to 24 experiences, within the export size limit.
 2. See your individual experiences together with the overall career arc. Write the connecting story yourself or request an AI suggestion and review it. Deeper reflection on an experience is optional.
 3. Select specific details from your experiences. An audience filter highlights matching words without changing your facts or selecting material for you.
 4. Open **Networking prep**. Describe the audience, setting, and goal, then request an introduction, a short story to draw on, and conversation questions using the selected details. Edit and keep the draft. A completed core narrative or origin story is not required. Earlier origin stories and anecdotes remain available as optional work.
